@@ -17,13 +17,13 @@ HEADERS = {
 }
 
 
-def http_get_text(url, encoding="utf-8", timeout=6):
+def http_get_text(url, encoding="utf-8", timeout=8):
     req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, context=SSL_CTX, timeout=timeout) as resp:
         return resp.read().decode(encoding, errors="ignore")
 
 
-def http_post_text(url, form_dict, encoding="cp950", timeout=12):
+def http_post_text(url, form_dict, encoding="cp950", timeout=15):
     data = urllib.parse.urlencode(form_dict).encode("utf-8")
     headers = dict(HEADERS)
     headers["Content-Type"] = "application/x-www-form-urlencoded"
@@ -33,7 +33,7 @@ def http_post_text(url, form_dict, encoding="cp950", timeout=12):
         return resp.read().decode(encoding, errors="ignore")
 
 
-def fetch_json(url, timeout=6):
+def fetch_json(url, timeout=8):
     return json.loads(http_get_text(url, encoding="utf-8", timeout=timeout))
 
 
@@ -85,6 +85,14 @@ def find_col(headers, must_include, exclude=None):
     for idx, h in enumerate(headers):
         hs = str(h).strip()
         if all(k in hs for k in must_include) and not any(ex in hs for ex in exclude):
+            return idx
+    return -1
+
+
+def find_col_any(headers, keyword_groups, exclude=None):
+    for group in keyword_groups:
+        idx = find_col(headers, group, exclude=exclude)
+        if idx >= 0:
             return idx
     return -1
 
@@ -179,7 +187,9 @@ def fetch_twse_daily(yyyymmdd=""):
     return out
 
 
-# 期交所支援單次 POST 直接批次下載 3 個月 (約 95 天) CSV，僅需 2~3 秒
+# ==========================================
+# 期交所區間 CSV 解析 (修正表頭與前十大欄位)
+# ==========================================
 def fetch_taifex_bulk(start_dt, end_dt):
     s_str = start_dt.strftime("%Y/%m/%d")
     e_str = end_dt.strftime("%Y/%m/%d")
@@ -188,6 +198,7 @@ def fetch_taifex_bulk(start_dt, end_dt):
     def ensure_d(d):
         return by_date.setdefault(d, {})
 
+    # 1. 選擇權 Put/Call 比
     try:
         raw = http_post_text("https://www.taifex.com.tw/cht/3/pcRatioDown", {
             "queryStartDate": s_str, "queryEndDate": e_str
@@ -203,9 +214,10 @@ def fetch_taifex_bulk(start_dt, end_dt):
                     val = to_num(row[pcr_idx])
                     if d and val > 0:
                         ensure_d(d)["pc_oi_ratio"] = round(val, 1)
-    except Exception:
-        pass
+    except Exception as e:
+        print("pcRatioDown warn:", e)
 
+    # 2. 三大法人期貨未平倉 (修正「身份別」與「口數淨額」排除金額欄位)
     fut_inst_map = {}
     try:
         raw = http_post_text("https://www.taifex.com.tw/cht/3/futContractsDateDown", {
@@ -214,9 +226,9 @@ def fetch_taifex_bulk(start_dt, end_dt):
         reader = csv.reader(io.StringIO(raw))
         headers = next(reader, [])
         d_idx = find_col(headers, ["日期"])
-        c_idx = find_col(headers, ["商品"]) if find_col(headers, ["商品"]) >= 0 else find_col(headers, ["契約"])
-        i_idx = find_col(headers, ["身分"])
-        net_idx = find_col(headers, ["多空未平倉", "淨額"]) if find_col(headers, ["多空未平倉", "淨額"]) >= 0 else find_col(headers, ["未平倉", "淨額"])
+        c_idx = find_col_any(headers, [["商品"], ["契約"]])
+        i_idx = find_col_any(headers, [["身份"], ["身分"]])
+        net_idx = find_col_any(headers, [["多空未平倉", "口數", "淨額"], ["多空未平倉", "淨額"], ["未平倉", "淨額"]], exclude=["金額"])
         if min(d_idx, c_idx, i_idx, net_idx) >= 0:
             for row in reader:
                 if len(row) <= max(d_idx, c_idx, i_idx, net_idx):
@@ -224,20 +236,24 @@ def fetch_taifex_bulk(start_dt, end_dt):
                 d = norm_date(row[d_idx])
                 if not d:
                     continue
-                cname, item, net = row[c_idx].strip(), row[i_idx].strip(), to_num(row[net_idx])
-                rec = fut_inst_map.setdefault(d, {"tx_f": 0.0, "mtx": 0.0, "tmf": 0.0})
-                if cname in ("臺股期貨", "TX") and "外資" in item:
+                cname = row[c_idx].strip()
+                item = row[i_idx].strip()
+                net = to_num(row[net_idx])
+                rec = fut_inst_map.setdefault(d, {"tx_f": 0.0, "mtx": 0.0, "tmf": 0.0, "has_tx": False})
+                if cname in ("臺股期貨", "台股期貨", "TX") and "外資" in item:
                     rec["tx_f"] = net
-                elif cname in ("小型臺指期貨", "MTX"):
+                    rec["has_tx"] = True
+                elif cname in ("小型臺指期貨", "小型台指期貨", "MTX"):
                     rec["mtx"] += net
-                elif cname in ("微型臺指期貨", "TMF"):
+                elif cname in ("微型臺指期貨", "微型台指期貨", "TMF"):
                     rec["tmf"] += net
             for d, v in fut_inst_map.items():
-                if v["tx_f"] != 0:
+                if v["has_tx"]:
                     ensure_d(d)["foreign_fut_oi"] = round(v["tx_f"], 0)
-    except Exception:
-        pass
+    except Exception as e:
+        print("futContractsDateDown warn:", e)
 
+    # 3. 全市場期貨未平倉量 (排除跨月價差列 '/'，僅計一般時段)
     mkt_oi_map = {}
     for cid, key_name in [("MTX", "mtx_oi"), ("TMF", "tmf_oi")]:
         try:
@@ -247,20 +263,23 @@ def fetch_taifex_bulk(start_dt, end_dt):
             reader = csv.reader(io.StringIO(raw))
             headers = next(reader, [])
             d_idx = find_col(headers, ["日期"])
+            m_idx = find_col_any(headers, [["到期月份"], ["月份"]])
             oi_idx = find_col(headers, ["未沖銷"])
             sess_idx = find_col(headers, ["時段"])
             if d_idx >= 0 and oi_idx >= 0:
                 for row in reader:
                     if len(row) <= max(d_idx, oi_idx):
                         continue
-                    if sess_idx >= 0 and len(row) > sess_idx and "一般" not in row[sess_idx]:
+                    if sess_idx >= 0 and len(row) > sess_idx and row[sess_idx].strip() not in ("", "一般", "Regular"):
+                        continue
+                    if m_idx >= 0 and len(row) > m_idx and "/" in row[m_idx]:
                         continue
                     d = norm_date(row[d_idx])
                     oi = to_num(row[oi_idx])
                     if d and oi > 0:
                         mkt_oi_map.setdefault(d, {"mtx_oi": 0.0, "tmf_oi": 0.0})[key_name] += oi
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"futDataDown {cid} warn:", e)
 
     for d, inst in fut_inst_map.items():
         ois = mkt_oi_map.get(d, {})
@@ -273,6 +292,7 @@ def fetch_taifex_bulk(start_dt, end_dt):
         elif mtx_oi > 0:
             ensure_d(d)["retail_ratio"] = round((-inst["mtx"] / mtx_oi) * 100, 1)
 
+    # 4. 選擇權三大法人契約金額 (外資 + 自營商，取多空未平倉契約金額淨額)
     try:
         raw = http_post_text("https://www.taifex.com.tw/cht/3/callsAndPutsDateDown", {
             "queryStartDate": s_str, "queryEndDate": e_str, "commodityId": "TXO"
@@ -281,8 +301,8 @@ def fetch_taifex_bulk(start_dt, end_dt):
         headers = next(reader, [])
         d_idx = find_col(headers, ["日期"])
         cp_idx = find_col(headers, ["權"])
-        i_idx = find_col(headers, ["身分"])
-        val_idx = find_col(headers, ["未平倉", "金額"])
+        i_idx = find_col_any(headers, [["身份"], ["身分"]])
+        val_idx = find_col_any(headers, [["多空未平倉", "金額", "淨額"], ["未平倉", "金額", "淨額"], ["未平倉", "金額"]])
         if min(d_idx, cp_idx, i_idx, val_idx) >= 0:
             opt_sum = {}
             for row in reader:
@@ -295,9 +315,10 @@ def fetch_taifex_bulk(start_dt, end_dt):
                 opt_sum[d] = opt_sum.get(d, 0.0) + (val if "買權" in row[cp_idx] else -val)
             for d, net_val in opt_sum.items():
                 ensure_d(d)["inst_opt_val"] = round(net_val / 1e5, 2)
-    except Exception:
-        pass
+    except Exception as e:
+        print("callsAndPutsDateDown warn:", e)
 
+    # 5. 十大特定法人台指期 (精準鎖定「前十大」與「特定法人」全月份)
     try:
         raw = http_post_text("https://www.taifex.com.tw/cht/3/largeTraderFutDown", {
             "queryStartDate": s_str, "queryEndDate": e_str, "commodityId": "TX"
@@ -305,21 +326,23 @@ def fetch_taifex_bulk(start_dt, end_dt):
         reader = csv.reader(io.StringIO(raw))
         headers = next(reader, [])
         d_idx = find_col(headers, ["日期"])
-        t_idx = find_col(headers, ["交易人"]) if find_col(headers, ["交易人"]) >= 0 else find_col(headers, ["身分"])
-        m_idx = find_col(headers, ["月份"])
-        b_idx = find_col(headers, ["買方", "未沖銷"])
-        s_idx = find_col(headers, ["賣方", "未沖銷"])
+        t_idx = find_col_any(headers, [["交易人"], ["身份"], ["身分"]])
+        m_idx = find_col_any(headers, [["到期月份"], ["月份"]])
+        b_idx = find_col_any(headers, [["前十大", "買方", "未沖銷"], ["前十大", "買方"]], exclude=["百分比", "%"])
+        s_idx = find_col_any(headers, [["前十大", "賣方", "未沖銷"], ["前十大", "賣方"]], exclude=["百分比", "%"])
         if min(d_idx, t_idx, m_idx, b_idx, s_idx) >= 0:
             for row in reader:
                 if len(row) <= max(d_idx, t_idx, m_idx, b_idx, s_idx):
                     continue
                 d = norm_date(row[d_idx])
-                if d and "特定" in row[t_idx] and ("全" in row[m_idx] or "all" in row[m_idx].lower()):
+                t_val = row[t_idx].strip()
+                m_val = row[m_idx].strip().lower()
+                if d and ("特定" in t_val or t_val == "1") and any(tag in m_val for tag in ("全", "all", "999999")):
                     b, s = to_num(row[b_idx]), to_num(row[s_idx])
                     if b > 0 or s > 0:
                         ensure_d(d)["top10_spec_oi"] = round(b - s, 0)
-    except Exception:
-        pass
+    except Exception as e:
+        print("largeTraderFutDown warn:", e)
 
     return by_date
 
@@ -328,7 +351,6 @@ def backfill_60_days(existing_map=None):
     existing_map = existing_map or {}
     now = datetime.now(TZ_TW)
     taiex_map = {}
-    # 抓近 4 個月的每月成交資訊 (僅 4 次 HTTP 請求，1 秒完成)
     for m_off in range(3, -1, -1):
         y, m = now.year, now.month - m_off
         while m <= 0:
@@ -351,11 +373,10 @@ def backfill_60_days(existing_map=None):
     end_dt = datetime.strptime(days[-1], "%Y-%m-%d") + timedelta(days=1)
     taifex_hist = fetch_taifex_bulk(start_dt, end_dt)
 
-    # 證交所逐日明細只抓尚未存在且最新的 25 天，避免觸發限速 (約 12 秒)
     twse_hist = {}
     fail_streak = 0
     for d in days[-25:]:
-        if d in existing_map and "spot_today" in existing_map[d]:
+        if d in existing_map and existing_map[d].get("spot_today", 0) != 0:
             continue
         if fail_streak >= 3:
             break
@@ -383,14 +404,18 @@ def backfill_60_days(existing_map=None):
         "foreign_fut_oi": -25000.0, "top10_spec_oi": 0.0,
         "pc_oi_ratio": 105.0, "inst_opt_val": 0.0
     }
+    twse_keys = ("spot_today", "sbl_change_k", "margin_bal", "margin_chg_1d")
+    taifex_keys = ("retail_ratio", "tmf_retail_ratio", "foreign_fut_oi", "top10_spec_oi", "pc_oi_ratio", "inst_opt_val")
+
     records = []
     for d in days:
-        for k in carry:
+        for k in twse_keys:
             if k in existing_map.get(d, {}):
                 carry[k] = existing_map[d][k]
             elif k in twse_hist.get(d, {}):
                 carry[k] = twse_hist[d][k]
-            elif k in taifex_hist.get(d, {}):
+        for k in taifex_keys:
+            if k in taifex_hist.get(d, {}):
                 carry[k] = taifex_hist[d][k]
         rec = dict(carry)
         rec["date"] = d
@@ -409,8 +434,9 @@ def backfill_60_days(existing_map=None):
 
 
 def scrape_latest(prev):
+    now = datetime.now(TZ_TW)
     rec = dict(prev)
-    rec["date"] = datetime.now(TZ_TW).strftime("%Y-%m-%d")
+    rec["date"] = now.strftime("%Y-%m-%d")
     rec.update(fetch_twse_daily(""))
 
     real_maint, maint_src = fetch_twse_maintenance_ratio()
@@ -418,10 +444,21 @@ def scrape_latest(prev):
         rec["margin_maint"] = real_maint
         rec["maint_source"] = maint_src
 
+    # 優先使用與歷史回補完全一致的期交所 CSV 端點抓近 5 日最新交易日
+    recent_taifex = fetch_taifex_bulk(now - timedelta(days=7), now + timedelta(days=1))
+    if recent_taifex:
+        latest_tf_date = max(recent_taifex.keys())
+        rec.update(recent_taifex[latest_tf_date])
+        if latest_tf_date > rec["date"]:
+            rec["date"] = latest_tf_date
+        return rec
+
+    # 若 CSV 端點暫時維護，啟用 OpenAPI 備援 (修正 Regular 時段與最新日期排序)
     try:
         pcr = fetch_json("https://openapi.taifex.com.tw/v1/PutCallRatio")
         if isinstance(pcr, list) and pcr:
-            val = to_num(pcr[0].get("PutCallOIRatio"))
+            latest_row = max(pcr, key=lambda x: str(x.get("Date", "")))
+            val = to_num(latest_row.get("PutCallOIRatio"))
             if val > 0:
                 rec["pc_oi_ratio"] = round(val, 1)
     except Exception:
@@ -431,20 +468,26 @@ def scrape_latest(prev):
     try:
         fut_inst = fetch_json("https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate")
         if isinstance(fut_inst, list) and fut_inst:
-            latest_d = fut_inst[0].get("Date", "")
+            latest_d = max(str(r.get("Date", "")) for r in fut_inst)
             tx_f, mtx_sum, tmf_sum = 0.0, 0.0, 0.0
+            has_tx = False
             for r in fut_inst:
-                if r.get("Date") != latest_d:
+                if str(r.get("Date", "")) != latest_d:
                     continue
-                code, item = str(r.get("ContractCode", "")).strip(), str(r.get("Item", "")).strip()
-                net = next((to_num(v) for k, v in r.items() if "OpenInterest" in k and ("Net" in k or "Diff" in k)), 0.0)
-                if code == "TX" and "外資" in item:
+                code = str(r.get("ContractCode", r.get("Contract", ""))).strip()
+                item = str(r.get("Item", r.get("TraderType", ""))).strip()
+                net = next((to_num(v) for k, v in r.items() if "OpenInterest" in k and ("Net" in k or "Diff" in k) and "Value" not in k), None)
+                if net is None and "LongOpenInterest" in r and "ShortOpenInterest" in r:
+                    net = to_num(r["LongOpenInterest"]) - to_num(r["ShortOpenInterest"])
+                net = net or 0.0
+                if code in ("TX", "臺股期貨") and "外資" in item:
                     tx_f = net
-                elif code == "MTX":
+                    has_tx = True
+                elif code in ("MTX", "小型臺指期貨"):
                     mtx_sum += net
-                elif code == "TMF":
+                elif code in ("TMF", "微型臺指期貨"):
                     tmf_sum += net
-            if tx_f != 0:
+            if has_tx:
                 rec["foreign_fut_oi"] = round(tx_f, 0)
             mtx_inst, tmf_inst = mtx_sum, tmf_sum
     except Exception:
@@ -453,12 +496,18 @@ def scrape_latest(prev):
     try:
         fut_mkt = fetch_json("https://openapi.taifex.com.tw/v1/DailyMarketReportFut")
         if isinstance(fut_mkt, list) and fut_mkt and mtx_inst is not None:
-            latest_d = fut_mkt[0].get("Date", "")
+            latest_d = max(str(r.get("Date", "")) for r in fut_mkt)
             mtx_oi, tmf_oi = 0.0, 0.0
             for r in fut_mkt:
-                if r.get("Date") != latest_d or "一般" not in str(r.get("TradingSession", "一般")):
+                if str(r.get("Date", "")) != latest_d:
                     continue
-                code, oi = str(r.get("Contract", "")).strip(), to_num(r.get("OpenInterest"))
+                sess = str(r.get("TradingSession", "Regular")).strip()
+                if sess not in ("", "Regular", "一般"):
+                    continue
+                if "/" in str(r.get("ContractMonth", "")):
+                    continue
+                code = str(r.get("Contract", "")).strip()
+                oi = to_num(r.get("OpenInterest"))
                 if code == "MTX":
                     mtx_oi += oi
                 elif code == "TMF":
@@ -470,38 +519,6 @@ def scrape_latest(prev):
                 rec["tmf_retail_ratio"] = round((-tmf_inst / tmf_oi) * 100, 1)
             elif mtx_oi > 0:
                 rec["retail_ratio"] = round((-mtx_inst / mtx_oi) * 100, 1)
-    except Exception:
-        pass
-
-    try:
-        opt_inst = fetch_json("https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfCallsAndPutsBytheDate")
-        if isinstance(opt_inst, list) and opt_inst:
-            latest_d = opt_inst[0].get("Date", "")
-            net_val = 0.0
-            for r in opt_inst:
-                if r.get("Date") != latest_d or str(r.get("ContractCode", "")).strip() != "TXO":
-                    continue
-                item = str(r.get("Item", ""))
-                if "外資" not in item and "自營商" not in item:
-                    continue
-                val = next((to_num(v) for k, v in r.items() if "OpenInterest" in k and ("Value" in k or "Amount" in k or "ContractValue" in k)), 0.0)
-                net_val += val if "買權" in str(r.get("CallPut", "")) else -val
-            if net_val != 0:
-                rec["inst_opt_val"] = round(net_val / 1e5, 2)
-    except Exception:
-        pass
-
-    try:
-        top10 = fetch_json("https://openapi.taifex.com.tw/v1/LargeTradersOpenInterestPositionsOfFutures")
-        if isinstance(top10, list) and top10:
-            latest_d = top10[0].get("Date", "")
-            for r in top10:
-                if r.get("Date") == latest_d and str(r.get("ContractCode", "")).strip() == "TX" and "特定" in str(r.get("TraderType", "")):
-                    if "all" in str(r.get("ContractMonth", "")).lower() or "全" in str(r.get("ContractMonth", "")):
-                        b, s = to_num(r.get("BuyOpenInterest")), to_num(r.get("SellOpenInterest"))
-                        if b > 0 or s > 0:
-                            rec["top10_spec_oi"] = round(b - s, 0)
-                            break
     except Exception:
         pass
 
@@ -519,8 +536,10 @@ def main():
         except Exception:
             pass
 
-    # 若目前樣本不足 55 個交易日，自動升級回補滿 60 個交易日 (完整一季)
-    if len(history) < 55:
+    # 若樣本不足 55 天，或偵測到舊版期貨欄位全為 0 / 預設值，自動執行 60 日真實資料修復
+    valid_retail_days = sum(1 for x in history if abs(x.get("retail_ratio", 0)) > 0.01)
+    valid_ffut_days = sum(1 for x in history if x.get("foreign_fut_oi", -25000) not in (0, -25000))
+    if len(history) < 55 or valid_retail_days < 10 or valid_ffut_days < 10:
         existing_map = {x["date"]: x for x in history if "date" in x}
         history = backfill_60_days(existing_map)
 
@@ -570,68 +589,4 @@ def main():
     if latest.get("margin_maint", 165) < 145:
         alerts.append(f"大盤融資維持率降至 {latest['margin_maint']}%（低於 145% 追繳警戒線）")
     if abs(latest.get("tmf_retail_ratio", 0)) >= 30:
-        direction = "極端作多" if latest["tmf_retail_ratio"] > 0 else "極端作空"
-        alerts.append(f"微台散戶多空比達 {latest['tmf_retail_ratio']:+.1f}%（{direction}反指標訊號）")
-    if latest.get("pc_oi_ratio", 105) < 90:
-        alerts.append(f"選擇權未平倉 P/C 比跌破 90%（目前 {latest['pc_oi_ratio']}%，下檔支撐轉弱）")
-
-    last30 = history[-30:]
-
-    def light(pr, invert=False):
-        v = (100 - pr) if invert else pr
-        return "green" if v >= 60 else ("red" if v <= 40 else "yellow")
-
-    output = {
-        "updated_at": datetime.now(TZ_TW).strftime("%Y-%m-%d %H:%M"),
-        "trade_date": latest["date"],
-        "sample_days": sample_days,
-        "bull_score": bull_score,
-        "temp_score": temp_score,
-        "status": status,
-        "alerts": alerts,
-        "dimensions": [
-            {
-                "name": "一、現貨大資金",
-                "weight": "25%",
-                "items": [
-                    {"label": "外資+投信近5日累計", "value": f"{latest.get('inst_spot_5d', 0):+.1f} 億", "delta": f"今日 {latest.get('spot_today', 0):+.1f} 億", "light": light(pr_spot), "pr": pr_spot, "desc": f"真金白銀現貨推升動能（近 {sample_days} 日 PR {pr_spot}）。", "series": [x.get("inst_spot_5d", 0) for x in last30]},
-                    {"label": "借券賣出餘額日變動", "value": f"{latest.get('sbl_change_k', 0):+.1f} 千張", "delta": "負值代表法人回補", "light": light(pr_sbl, invert=True), "pr": round(100 - pr_sbl, 1), "desc": "外資放空現貨核心指標，餘額持續減少代表空單回補偏多。", "series": [x.get("sbl_change_k", 0) for x in last30]}
-                ]
-            },
-            {
-                "name": "二、信用與槓桿",
-                "weight": "25%",
-                "items": [
-                    {"label": "大盤融資維持率", "value": f"{latest.get('margin_maint', 165):.1f}%", "delta": latest.get("maint_source", "145%恐慌 / 180%過熱"), "light": "yellow" if latest.get("margin_maint", 165) > 178 else ("red" if latest.get("margin_maint", 165) < 148 else "green"), "pr": pr_maint, "desc": "衡量全市場融資帳戶安全墊，過低易引發多殺多斷頭，過高代表槓桿偏熱。", "series": [x.get("margin_maint", 165) for x in last30]},
-                    {"label": "融資餘額20日增速", "value": f"{latest.get('margin_chg_20d', 0):+.1f}%", "delta": f"近1日 {latest.get('margin_chg_1d', 0):+.1f} 億", "light": light(pr_mchg, invert=True), "pr": pr_mchg, "desc": "觀察散戶融資追價速度，急增代表短線浮額擴大。", "series": [x.get("margin_chg_20d", 0) for x in last30]}
-                ]
-            },
-            {
-                "name": "三、期貨籌碼",
-                "weight": "25%",
-                "items": [
-                    {"label": "小台+微台散戶多空比", "value": f"{latest.get('retail_ratio', 0):+.1f}%", "delta": f"微台單獨 {latest.get('tmf_retail_ratio', 0):+.1f}%", "light": light(pr_retail, invert=True), "pr": round(100 - pr_retail, 1), "desc": "合併小台(1/4)與微台(1/20)約當口數的反指標，散戶越偏空對多方越有利。", "series": [x.get("retail_ratio", 0) for x in last30]},
-                    {"label": "外資大台淨未平倉", "value": f"{int(latest.get('foreign_fut_oi', 0)):+,} 口", "delta": f"近 {sample_days} 日水位 PR {int(pr_ffut)}", "light": light(pr_ffut), "pr": pr_ffut, "desc": "以近 60 日真實歷史百分位判斷外資避險空單是否減輕。", "series": [x.get("foreign_fut_oi", 0) for x in last30]},
-                    {"label": "十大特定法人期貨淨額", "value": f"{int(latest.get('top10_spec_oi', 0)):+,} 口", "delta": f"近 {sample_days} 日水位 PR {int(pr_top10)}", "light": light(pr_top10), "pr": pr_top10, "desc": "排除一般大戶後的主力機構淨部位，反映大資金中線方向。", "series": [x.get("top10_spec_oi", 0) for x in last30]}
-                ]
-            },
-            {
-                "name": "四、選擇權籌碼",
-                "weight": "25%",
-                "items": [
-                    {"label": "選擇權未平倉 P/C 比", "value": f"{latest.get('pc_oi_ratio', 105):.1f}%", "delta": "大於 110% 支撐偏強", "light": light(pr_pcr), "pr": pr_pcr, "desc": "賣權未平倉相對買權的比例，代表莊家在下方建立支撐防線的力道。", "series": [x.get("pc_oi_ratio", 105) for x in last30]},
-                    {"label": "外資+自營選擇權淨金額", "value": f"{latest.get('inst_opt_val', 0):+.2f} 億", "delta": "排除價外樂透單干擾", "light": light(pr_optv), "pr": pr_optv, "desc": "直接加總買權與賣權淨契約金額，精準看穿法人真實偏多或偏空押注。", "series": [x.get("inst_opt_val", 0) for x in last30]}
-                ]
-            }
-        ]
-    }
-
-    with open("history.json", "w", encoding="utf-8") as f:
-        json.dump(history, f, ensure_ascii=False, indent=2)
-    with open("data.json", "w", encoding="utf-8") as f:
-        json.dump(output, f, ensure_ascii=False, indent=2)
-    print(f"Done: {latest['date']} ({sample_days} days)")
-
-
-if __name__ == "__main__":
-    main()
+        direction = "極端作多" if latest["tmf_
