@@ -23,7 +23,7 @@ def http_get_text(url, encoding="utf-8", timeout=6):
         return resp.read().decode(encoding, errors="ignore")
 
 
-def http_post_text(url, form_dict, encoding="cp950", timeout=10):
+def http_post_text(url, form_dict, encoding="cp950", timeout=12):
     data = urllib.parse.urlencode(form_dict).encode("utf-8")
     headers = dict(HEADERS)
     headers["Content-Type"] = "application/x-www-form-urlencoded"
@@ -179,6 +179,7 @@ def fetch_twse_daily(yyyymmdd=""):
     return out
 
 
+# 期交所支援單次 POST 直接批次下載 3 個月 (約 95 天) CSV，僅需 2~3 秒
 def fetch_taifex_bulk(start_dt, end_dt):
     s_str = start_dt.strftime("%Y/%m/%d")
     e_str = end_dt.strftime("%Y/%m/%d")
@@ -323,10 +324,12 @@ def fetch_taifex_bulk(start_dt, end_dt):
     return by_date
 
 
-def backfill_25_days():
+def backfill_60_days(existing_map=None):
+    existing_map = existing_map or {}
     now = datetime.now(TZ_TW)
     taiex_map = {}
-    for m_off in range(2, -1, -1):
+    # 抓近 4 個月的每月成交資訊 (僅 4 次 HTTP 請求，1 秒完成)
+    for m_off in range(3, -1, -1):
         y, m = now.year, now.month - m_off
         while m <= 0:
             m += 12
@@ -340,18 +343,21 @@ def backfill_25_days():
         except Exception:
             continue
 
-    days = sorted(taiex_map.keys())[-25:]
+    days = sorted(taiex_map.keys())[-60:]
     if not days:
-        days = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(20, -1, -1)]
+        days = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(60, -1, -1)]
 
     start_dt = datetime.strptime(days[0], "%Y-%m-%d") - timedelta(days=2)
     end_dt = datetime.strptime(days[-1], "%Y-%m-%d") + timedelta(days=1)
     taifex_hist = fetch_taifex_bulk(start_dt, end_dt)
 
+    # 證交所逐日明細只抓尚未存在且最新的 25 天，避免觸發限速 (約 12 秒)
     twse_hist = {}
     fail_streak = 0
-    for d in days[-15:]:
-        if fail_streak >= 2:
+    for d in days[-25:]:
+        if d in existing_map and "spot_today" in existing_map[d]:
+            continue
+        if fail_streak >= 3:
             break
         item = fetch_twse_daily(d.replace("-", ""))
         if item:
@@ -380,7 +386,9 @@ def backfill_25_days():
     records = []
     for d in days:
         for k in carry:
-            if k in twse_hist.get(d, {}):
+            if k in existing_map.get(d, {}):
+                carry[k] = existing_map[d][k]
+            elif k in twse_hist.get(d, {}):
                 carry[k] = twse_hist[d][k]
             elif k in taifex_hist.get(d, {}):
                 carry[k] = taifex_hist[d][k]
@@ -506,13 +514,15 @@ def main():
         try:
             with open("history.json", "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list) and len(data) >= 22:
+                if isinstance(data, list):
                     history = data
         except Exception:
             pass
 
-    if not history:
-        history = backfill_25_days()
+    # 若目前樣本不足 55 個交易日，自動升級回補滿 60 個交易日 (完整一季)
+    if len(history) < 55:
+        existing_map = {x["date"]: x for x in history if "date" in x}
+        history = backfill_60_days(existing_map)
 
     latest = scrape_latest(history[-1])
     if history[-1]["date"] == latest["date"]:
@@ -548,13 +558,13 @@ def main():
     temp_score = round(clamp(0.40 * pr_maint + 0.35 * pr_retail + 0.25 * pr_mchg))
 
     if bull_score >= 52 and temp_score < 72:
-        status = {"key": "tailwind", "badge": "🟢 順風健康", "title": "籌碼結構偏多且尚未過熱", "summary": f"基於近 {sample_days} 個真實交易日統計，法人現貨與衍生品籌碼偏多支撐，散戶未過度擁擠追價。"}
+        status = {"key": "tailwind", "badge": "🟢 順風健康", "title": "籌碼結構偏多且尚未過熱", "summary": f"基於近 {sample_days} 個真實交易日（完整一季）統計，法人現貨與衍生品籌碼偏多支撐，散戶未過度擁擠追價。"}
     elif bull_score >= 52 and temp_score >= 72:
-        status = {"key": "overheated", "badge": "🟡 高檔過熱", "title": "多頭趨勢延續但槓桿溫度偏高", "summary": f"基於近 {sample_days} 個真實交易日統計，趨勢仍偏多但融資熱度或散戶作多進入高檔警戒區，慎防急回洗盤。"}
+        status = {"key": "overheated", "badge": "🟡 高檔過熱", "title": "多頭趨勢延續但槓桿溫度偏高", "summary": f"基於近 {sample_days} 個真實交易日（完整一季）統計，趨勢仍偏多但融資熱度或散戶作多進入高檔警戒區，慎防急回洗盤。"}
     elif bull_score < 52 and temp_score <= 28:
-        status = {"key": "freezing", "badge": "🔵 恐慌冰點", "title": "籌碼極度悲觀，留意賣壓宣洩落底", "summary": f"基於近 {sample_days} 個真實交易日統計，市場溫度降至冰點區，賣壓宣洩中、靜待法人回補止跌。"}
+        status = {"key": "freezing", "badge": "🔵 恐慌冰點", "title": "籌碼極度悲觀，留意賣壓宣洩落底", "summary": f"基於近 {sample_days} 個真實交易日（完整一季）統計，市場溫度降至冰點區，賣壓宣洩中、靜待法人回補止跌。"}
     else:
-        status = {"key": "headwind", "badge": "🔴 逆風偏空", "title": "法人籌碼偏空且下檔防線鬆動", "summary": f"基於近 {sample_days} 個真實交易日統計，法人偏空調節且散戶逆勢承接跡象仍在，防守優先。"}
+        status = {"key": "headwind", "badge": "🔴 逆風偏空", "title": "法人籌碼偏空且下檔防線鬆動", "summary": f"基於近 {sample_days} 個真實交易日（完整一季）統計，法人偏空調節且散戶逆勢承接跡象仍在，防守優先。"}
 
     alerts = []
     if latest.get("margin_maint", 165) < 145:
@@ -601,7 +611,7 @@ def main():
                 "weight": "25%",
                 "items": [
                     {"label": "小台+微台散戶多空比", "value": f"{latest.get('retail_ratio', 0):+.1f}%", "delta": f"微台單獨 {latest.get('tmf_retail_ratio', 0):+.1f}%", "light": light(pr_retail, invert=True), "pr": round(100 - pr_retail, 1), "desc": "合併小台(1/4)與微台(1/20)約當口數的反指標，散戶越偏空對多方越有利。", "series": [x.get("retail_ratio", 0) for x in last30]},
-                    {"label": "外資大台淨未平倉", "value": f"{int(latest.get('foreign_fut_oi', 0)):+,} 口", "delta": f"近 {sample_days} 日水位 PR {int(pr_ffut)}", "light": light(pr_ffut), "pr": pr_ffut, "desc": "以近真實歷史百分位判斷外資避險空單是否減輕。", "series": [x.get("foreign_fut_oi", 0) for x in last30]},
+                    {"label": "外資大台淨未平倉", "value": f"{int(latest.get('foreign_fut_oi', 0)):+,} 口", "delta": f"近 {sample_days} 日水位 PR {int(pr_ffut)}", "light": light(pr_ffut), "pr": pr_ffut, "desc": "以近 60 日真實歷史百分位判斷外資避險空單是否減輕。", "series": [x.get("foreign_fut_oi", 0) for x in last30]},
                     {"label": "十大特定法人期貨淨額", "value": f"{int(latest.get('top10_spec_oi', 0)):+,} 口", "delta": f"近 {sample_days} 日水位 PR {int(pr_top10)}", "light": light(pr_top10), "pr": pr_top10, "desc": "排除一般大戶後的主力機構淨部位，反映大資金中線方向。", "series": [x.get("top10_spec_oi", 0) for x in last30]}
                 ]
             },
@@ -620,7 +630,7 @@ def main():
         json.dump(history, f, ensure_ascii=False, indent=2)
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
-    print("Done:", latest["date"])
+    print(f"Done: {latest['date']} ({sample_days} days)")
 
 
 if __name__ == "__main__":
