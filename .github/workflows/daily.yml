@@ -1,0 +1,27 @@
+name: Daily TAIEX Chips Update
+
+on:
+  schedule:
+    - cron: '30 14 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-chips:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Run scraper and scoring
+        run: python3 fetch_chips.py
+
+      - name: Commit and push updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data.json history.json
+          git diff --staged --quiet || git commit -m "chore: update taiex chips data"
+          git push
