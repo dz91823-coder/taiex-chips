@@ -74,6 +74,10 @@ def calc_pr(series, cur):
     return round(((less + 0.5 * eq) / len(series)) * 100, 1)
 
 
+def calc_3d_diffs(series):
+    return [series[i] - series[max(0, i - 3)] for i in range(len(series))]
+
+
 def find_col(headers, must, exc=None):
     exc = exc or []
     for i, h in enumerate(headers):
@@ -126,6 +130,24 @@ def get_twse_maint():
         except Exception:
             pass
     return None, ""
+
+
+def get_latest_taiex():
+    now = datetime.now(TZ_TW)
+    for off in (0, 1):
+        y, m = now.year, now.month - off
+        while m <= 0:
+            m += 12
+            y -= 1
+        try:
+            res = fetch_json(f"https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date={y:04d}{m:02d}01&response=json")
+            valid = [(norm_date(r[0]), to_num(r[4])) for r in res.get("data", []) if norm_date(r[0]) and to_num(r[4]) > 0]
+            if valid:
+                valid.sort(key=lambda x: x[0])
+                return valid[-1]
+        except Exception:
+            pass
+    return "", 0.0
 
 
 def get_twse_daily(ymd=""):
@@ -395,13 +417,20 @@ def main():
     v_ret = sum(1 for x in history if abs(x.get("retail_ratio", 0)) > 0.01)
     v_fut = sum(1 for x in history if x.get("foreign_fut_oi", -25000) not in (0, -25000))
     v_opt = sum(1 for x in history if abs(x.get("inst_opt_val", 0)) > 0.001)
-    if len(history) < 55 or v_ret < 20 or v_fut < 20 or v_opt < 20:
+    v_idx = sum(1 for x in history if x.get("taiex", 0) > 0)
+    if len(history) < 55 or v_ret < 20 or v_fut < 20 or v_opt < 20 or v_idx < 20:
         history = backfill_60({x["date"]: x for x in history if "date" in x})
 
     now = datetime.now(TZ_TW)
     latest = dict(history[-1])
     latest["date"] = now.strftime("%Y-%m-%d")
     latest.update(get_twse_daily(""))
+
+    tx_date, tx_close = get_latest_taiex()
+    if tx_close > 0:
+        latest["taiex"] = tx_close
+        if tx_date > latest["date"]:
+            latest["date"] = tx_date
 
     rm, msrc = get_twse_maint()
     if rm is not None:
@@ -429,37 +458,108 @@ def main():
     latest = history[-1]
     sdays = len(history)
 
+    # 1. 流量型 & 反指標 PR 值
     pr_spot = calc_pr([x.get("inst_spot_5d", 0) for x in history], latest.get("inst_spot_5d", 0))
     pr_sbl = calc_pr([x.get("sbl_change_k", 0) for x in history], latest.get("sbl_change_k", 0))
-    pr_maint = calc_pr([x.get("margin_maint", 165) for x in history], latest.get("margin_maint", 165))
     pr_mchg = calc_pr([x.get("margin_chg_20d", 0) for x in history], latest.get("margin_chg_20d", 0))
     pr_ret = calc_pr([x.get("retail_ratio", 0) for x in history], latest.get("retail_ratio", 0))
-    pr_ffut = calc_pr([x.get("foreign_fut_oi", 0) for x in history], latest.get("foreign_fut_oi", 0))
-    pr_top10 = calc_pr([x.get("top10_spec_oi", 0) for x in history], latest.get("top10_spec_oi", 0))
     pr_pcr = calc_pr([x.get("pc_oi_ratio", 105) for x in history], latest.get("pc_oi_ratio", 105))
-    pr_optv = calc_pr([x.get("inst_opt_val", 0) for x in history], latest.get("inst_opt_val", 0))
 
-    # 調整後權重：現貨 15% (借券 65% + 買賣超 35%) / 信用 20% / 期貨 35% / 選擇權 30%
-    bull_score = round(
-        0.15 * (0.35 * pr_spot + 0.65 * (100 - pr_sbl))
-        + 0.20 * clamp(100 - abs(latest.get("margin_maint", 165) - 166) * 2.2)
-        + 0.35 * (0.45 * (100 - pr_ret) + 0.35 * pr_ffut + 0.20 * pr_top10)
-        + 0.30 * (0.55 * pr_pcr + 0.45 * pr_optv)
-    )
+    # 2. 趨勢型指標：70% 60日水位 PR + 30% 近3日增減斜率 PR
+    maint_series = [x.get("margin_maint", 165.0) for x in history]
+    maint_diffs = calc_3d_diffs(maint_series)
+    d3_maint = round(maint_diffs[-1], 1)
+    cur_maint = latest.get("margin_maint", 165.0)
+    pr_maint = calc_pr(maint_series, cur_maint)
+    pr_d3_maint = calc_pr(maint_diffs, d3_maint)
+    maint_lvl_score = clamp(100 - abs(cur_maint - 166.0) * 2.2)
+    margin_bull = 0.70 * maint_lvl_score + 0.30 * pr_d3_maint
+    if d3_maint <= -4.0:
+        margin_bull *= 0.70
+
+    ffut_series = [x.get("foreign_fut_oi", 0.0) for x in history]
+    ffut_diffs = calc_3d_diffs(ffut_series)
+    d3_ffut = round(ffut_diffs[-1], 0)
+    pr_ffut = calc_pr(ffut_series, latest.get("foreign_fut_oi", 0.0))
+    pr_d3_ffut = calc_pr(ffut_diffs, d3_ffut)
+    ffut_score = round(0.70 * pr_ffut + 0.30 * pr_d3_ffut, 1)
+
+    top10_series = [x.get("top10_spec_oi", 0.0) for x in history]
+    top10_diffs = calc_3d_diffs(top10_series)
+    d3_top10 = round(top10_diffs[-1], 0)
+    pr_top10 = calc_pr(top10_series, latest.get("top10_spec_oi", 0.0))
+    pr_d3_top10 = calc_pr(top10_diffs, d3_top10)
+    top10_score = round(0.70 * pr_top10 + 0.30 * pr_d3_top10, 1)
+
+    optv_series = [x.get("inst_opt_val", 0.0) for x in history]
+    optv_diffs = calc_3d_diffs(optv_series)
+    d3_optv = round(optv_diffs[-1], 2)
+    pr_optv = calc_pr(optv_series, latest.get("inst_opt_val", 0.0))
+    pr_d3_optv = calc_pr(optv_diffs, d3_optv)
+    optv_score = round(0.70 * pr_optv + 0.30 * pr_d3_optv, 1)
+
+    # 3. 四大象限加權計分 (15% / 20% / 35% / 30%) + 單日重挫保護
+    spot_score = 0.35 * pr_spot + 0.65 * (100 - pr_sbl)
+    if latest.get("spot_today", 0.0) <= -300.0:
+        spot_score = min(spot_score, 40.0)
+
+    fut_score = 0.45 * (100 - pr_ret) + 0.35 * ffut_score + 0.20 * top10_score
+    opt_score = 0.55 * pr_pcr + 0.45 * optv_score
+
+    bull_score = round(0.15 * spot_score + 0.20 * margin_bull + 0.35 * fut_score + 0.30 * opt_score)
     temp_score = round(clamp(0.40 * pr_maint + 0.35 * pr_ret + 0.25 * pr_mchg))
 
-    if bull_score >= 52 and temp_score < 72:
-        status = {"key": "tailwind", "badge": "🟢 順風健康", "title": "籌碼結構偏多且尚未過熱", "summary": f"基於近 {sdays} 個真實交易日統計，法人期權與衍生品籌碼偏多支撐，散戶未過度擁擠追價。"}
+    # 4. 加權指數 20 日均線 (月線) 趨勢濾網
+    valid_taiex = [x["taiex"] for x in history if x.get("taiex", 0) > 0]
+    cur_taiex = valid_taiex[-1] if valid_taiex else 0.0
+    ma20 = round(sum(valid_taiex[-20:]) / len(valid_taiex[-20:]), 1) if valid_taiex else 0.0
+    bias_20ma = round(((cur_taiex - ma20) / ma20) * 100, 1) if ma20 > 0 else 0.0
+    below_ma20 = (cur_taiex > 0 and ma20 > 0 and cur_taiex < ma20)
+    ma_info = f"加權 {int(round(cur_taiex)):,}（月線 {int(round(ma20)):,}，乖離 {bias_20ma:+.1f}%）" if cur_taiex > 0 and ma20 > 0 else f"近 {sdays} 個真實交易日統計"
+
+    if (bull_score < 52 and temp_score <= 28) or cur_maint < 145:
+        status = {
+            "key": "freezing",
+            "badge": "🔵 恐慌冰點",
+            "title": "籌碼極度悲觀，留意賣壓宣洩落底",
+            "summary": f"{ma_info}。市場溫度降至冰點區或維持率逼近追繳線，賣壓宣洩中、靜待法人回補止跌。"
+        }
+    elif bull_score >= 52 and below_ma20:
+        status = {
+            "key": "rebound",
+            "badge": "🟠 跌深醞釀反彈",
+            "title": "技術面仍在月線之下，但籌碼出現止跌背離",
+            "summary": f"{ma_info}。大盤價格仍處空頭慣性、不宜重壓抄底，但法人空單回補或散戶追空已使籌碼轉強，慎防空單遭急彈軋空。"
+        }
     elif bull_score >= 52 and temp_score >= 72:
-        status = {"key": "overheated", "badge": "🟡 高檔過熱", "title": "多頭趨勢延續但槓桿溫度偏高", "summary": f"基於近 {sdays} 個真實交易日統計，趨勢仍偏多但融資熱度或散戶作多進入高檔警戒區，慎防急回洗盤。"}
-    elif bull_score < 52 and temp_score <= 28:
-        status = {"key": "freezing", "badge": "🔵 恐慌冰點", "title": "籌碼極度悲觀，留意賣壓宣洩落底", "summary": f"基於近 {sdays} 個真實交易日統計，市場溫度降至冰點區，賣壓宣洩中、靜待法人回補止跌。"}
+        status = {
+            "key": "overheated",
+            "badge": "🟡 高檔過熱",
+            "title": "多頭趨勢延續但槓桿溫度偏高",
+            "summary": f"{ma_info}。大盤站穩月線但融資熱度或散戶作多進入高檔警戒區，慎防急回洗盤。"
+        }
+    elif bull_score >= 52:
+        status = {
+            "key": "tailwind",
+            "badge": "🟢 順風健康",
+            "title": "大盤站穩月線且籌碼結構偏多",
+            "summary": f"{ma_info}。價格趨勢與法人期權籌碼同步偏多支撐，散戶未過度擁擠追價。"
+        }
     else:
-        status = {"key": "headwind", "badge": "🔴 逆風偏空", "title": "法人籌碼偏空且下檔防線鬆動", "summary": f"基於近 {sdays} 個真實交易日統計，法人偏空調節且散戶逆勢承接跡象仍在，防守優先。"}
+        status = {
+            "key": "headwind",
+            "badge": "🔴 逆風偏空",
+            "title": "法人籌碼偏空且下檔防線鬆動",
+            "summary": f"{ma_info}。法人期權持續偏空調節且短線動能轉弱，防守優先。"
+        }
 
     alerts = []
-    if latest.get("margin_maint", 165) < 145:
-        alerts.append(f"大盤融資維持率降至 {latest['margin_maint']}%（低於 145% 追繳警戒線）")
+    if cur_maint < 145:
+        alerts.append(f"大盤融資維持率降至 {cur_maint:.1f}%（低於 145% 追繳警戒線）")
+    if d3_maint <= -4.0:
+        alerts.append(f"大盤融資維持率近 3 日急跌 {d3_maint:+.1f}%（短線殺盤加速度升溫）")
+    if latest.get("spot_today", 0.0) <= -300.0:
+        alerts.append(f"外資+投信今日現貨大賣 {latest['spot_today']:+.1f} 億元（大資金單日重手提款）")
     if abs(latest.get("tmf_retail_ratio", 0)) >= 30:
         d_txt = "極端作多" if latest["tmf_retail_ratio"] > 0 else "極端作空"
         alerts.append(f"微台散戶多空比達 {latest['tmf_retail_ratio']:+.1f}%（{d_txt}反指標訊號）")
@@ -468,7 +568,9 @@ def main():
 
     chart_hist = history[-60:]
     span_label = f"{chart_hist[0]['date']} ~ {chart_hist[-1]['date']}（共 {len(chart_hist)} 交易日）"
-    light = lambda pr, inv=False: "green" if ((100 - pr) if inv else pr) >= 60 else ("red" if ((100 - pr) if inv else pr) <= 40 else "yellow")
+    light = lambda score, inv=False: "green" if ((100 - score) if inv else score) >= 60 else ("red" if ((100 - score) if inv else score) <= 40 else "yellow")
+
+    maint_light = "red" if (cur_maint < 148 or d3_maint <= -4.0) else ("yellow" if (cur_maint > 178 or d3_maint <= -2.0) else "green")
 
     output = {
         "updated_at": now.strftime("%Y-%m-%d %H:%M"),
@@ -485,10 +587,10 @@ def main():
                     "label": "外資+投信近5日累計",
                     "value": f"{latest.get('inst_spot_5d', 0):+.1f} 億",
                     "delta": f"今日 {latest.get('spot_today', 0):+.1f} 億",
-                    "light": light(pr_spot),
+                    "light": "red" if latest.get("spot_today", 0) <= -300 else light(pr_spot),
                     "pr": pr_spot,
                     "meaning": "剔除自營商權證與 ETF 被動避險雜訊後，外資與投信近 5 個交易日真金白銀買賣超的累計金額。",
-                    "guide": "正值持續擴大代表大資金中期推升動能強；若急轉負值代表法人現貨提款調節。",
+                    "guide": "正值持續擴大代表大資金中期推升動能強；若單日賣超逾 300 億或急轉負值代表法人現貨提款調節。",
                     "series": [x.get("inst_spot_5d", 0) for x in chart_hist]
                 },
                 {
@@ -505,12 +607,12 @@ def main():
             {"name": "二、信用與槓桿", "weight": "20%", "items": [
                 {
                     "label": "大盤融資維持率",
-                    "value": f"{latest.get('margin_maint', 165):.1f}%",
-                    "delta": latest.get("maint_source", "145%恐慌 / 180%過熱"),
-                    "light": "yellow" if latest.get("margin_maint", 165) > 178 else ("red" if latest.get("margin_maint", 165) < 148 else "green"),
+                    "value": f"{cur_maint:.1f}%",
+                    "delta": f"近3日 {d3_maint:+.1f}%（{latest.get('maint_source', '實測')}）",
+                    "light": maint_light,
                     "pr": pr_maint,
-                    "meaning": "全市場融資買進股票總市值除以融資總金額，衡量散戶槓桿帳戶的整體安全墊厚度。",
-                    "guide": "155%~178% 為健康安全區；衝破 180% 代表槓桿過熱易震盪；跌破 145% 代表大批融資戶面臨追繳斷頭，殺盤劇烈但也接近恐慌落底。",
+                    "meaning": "全市場融資買進股票總市值除以融資總金額，衡量散戶槓桿帳戶的整體安全墊厚度（計分兼看水位與近3日斜率）。",
+                    "guide": "155%~178% 且走穩為健康區；近3日急跌逾 4% 代表殺盤加速亮紅燈；跌破 145% 代表大批融資戶面臨斷頭追繳。",
                     "series": [x.get("margin_maint", 165) for x in chart_hist]
                 },
                 {
@@ -538,21 +640,21 @@ def main():
                 {
                     "label": "外資大台淨未平倉",
                     "value": f"{int(latest.get('foreign_fut_oi', 0)):+,} 口",
-                    "delta": f"近 {sdays} 日水位 PR {int(pr_ffut)}",
-                    "light": light(pr_ffut),
-                    "pr": pr_ffut,
-                    "meaning": "外資在臺股期貨（TX）留倉的淨多空口數。因外資常態持現貨需期貨避險，重點看近 60 日歷史相對水位（PR 值）。",
-                    "guide": "PR 值升高代表外資避險空單持續回補減輕、對後市轉趨樂觀；PR 值驟降代表外資急忙加空鎖利，波段修正風險升高。",
+                    "delta": f"近3日 {int(d3_ffut):+,} 口 / 綜合PR {int(ffut_score)}",
+                    "light": light(ffut_score),
+                    "pr": ffut_score,
+                    "meaning": "外資在臺股期貨（TX）留倉的淨多空口數，採 70% 近60日水位與 30% 近3日增減斜率綜合評分。",
+                    "guide": "綜合 PR 升高代表外資避險空單持續回補減輕；若近3日空單急增則分數同步下修，提防波段修正。",
                     "series": [x.get("foreign_fut_oi", 0) for x in chart_hist]
                 },
                 {
                     "label": "十大特定法人期貨淨額",
                     "value": f"{int(latest.get('top10_spec_oi', 0)):+,} 口",
-                    "delta": f"近 {sdays} 日水位 PR {int(pr_top10)}",
-                    "light": light(pr_top10),
-                    "pr": pr_top10,
-                    "meaning": "台指期前十大交易人中，排除自然人主力後的純機構法人（外資、投信、自營、壽險）全月份淨未平倉口數。",
-                    "guide": "代表純機構主力的中線方向共識。淨多單擴大或空單明顯收斂時，代表大資金偏多定錨。",
+                    "delta": f"近3日 {int(d3_top10):+,} 口 / 綜合PR {int(top10_score)}",
+                    "light": light(top10_score),
+                    "pr": top10_score,
+                    "meaning": "台指期前十大交易人中，排除自然人主力後的純機構法人全月份淨未平倉口數（70% 水位 + 30% 近3日方向）。",
+                    "guide": "代表純機構主力的中線方向共識。淨多單擴大或近3日空單明顯收斂時，代表大資金偏多定錨。",
                     "series": [x.get("top10_spec_oi", 0) for x in chart_hist]
                 }
             ]},
@@ -570,11 +672,11 @@ def main():
                 {
                     "label": "外資+自營選擇權淨金額",
                     "value": f"{latest.get('inst_opt_val', 0):+.2f} 億",
-                    "delta": "排除價外樂透單干擾",
-                    "light": light(pr_optv),
-                    "pr": pr_optv,
-                    "meaning": "外資與自營商留倉的「買權淨契約金額 − 賣權淨契約金額」。直接看金額可過濾掉深度價外便宜樂透單的口數灌水干擾。",
-                    "guide": "正值擴大代表法人用真金白銀重壓買權看漲（或封殺跌勢）；急轉負值代表法人重金買進賣權避險或看跌。",
+                    "delta": f"近3日 {d3_optv:+.2f} 億 / 綜合PR {int(optv_score)}",
+                    "light": light(optv_score),
+                    "pr": optv_score,
+                    "meaning": "外資與自營商留倉的「買權淨契約金額 − 賣權淨契約金額」（70% 水位 + 30% 近3日變化），過濾深度價外樂透單雜訊。",
+                    "guide": "正值擴大代表法人用真金白銀重壓買權看漲；近3日急轉負值代表法人重金買進賣權避險或看跌。",
                     "series": [x.get("inst_opt_val", 0) for x in chart_hist]
                 }
             ]}
@@ -585,7 +687,7 @@ def main():
         json.dump(history, f, ensure_ascii=False, indent=2)
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
-    print(f"Done: {latest['date']} ({sdays} days)")
+    print(f"Done: {latest['date']} ({sdays} days, TAIEX={cur_taiex}, MA20={ma20})")
 
 
 if __name__ == "__main__":
