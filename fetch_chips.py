@@ -403,6 +403,54 @@ def backfill_60(emap=None):
     return recs
 
 
+def build_narrative(history, latest, metrics):
+    spot_1d = latest.get("spot_today", 0.0)
+    spot_5d = latest.get("inst_spot_5d", 0.0)
+    sbl_1d = int(round(latest.get("sbl_change_k", 0.0)))
+
+    if spot_1d > 0 and spot_5d < 0:
+        spot_trend = "今日轉為買超，使近5日累計賣超幅度收斂"
+    elif spot_1d < 0 and spot_5d > 0:
+        spot_trend = "今日轉為賣超，使近5日累計買超幅度收斂"
+    else:
+        spot_trend = f"今日延續{'買超' if spot_1d >= 0 else '賣超'}慣性"
+
+    sbl_trend = "法人買回股票還券、實質空方賣壓減輕" if sbl_1d < 0 else "法人持續借券放空、現貨賣壓仍在累積"
+    q1_text = f"外資與投信今日現貨 {spot_1d:+.1f} 億元（{spot_trend}），近 5 日累計達 {spot_5d:+.1f} 億元；借券賣出餘額單日{'減少' if sbl_1d < 0 else '增加'} {abs(sbl_1d):,} 張（{sbl_trend}）。"
+
+    cur_maint = metrics["cur_maint"]
+    d3_maint = metrics["d3_maint"]
+    m_1d = latest.get("margin_chg_1d", 0.0)
+    m_20d = latest.get("margin_chg_20d", 0.0)
+    maint_trend = "近3日持續下滑、短線殺盤壓縮融資安全墊" if d3_maint <= -1.5 else ("近3日止跌回升、槓桿追繳壓力緩解" if d3_maint >= 1.5 else "近3日維持率水位波動平穩")
+    m_trend = "散戶融資仍在進場追價或攤平接刀" if m_20d > 2.0 else ("散戶融資逐步退場減肥、籌碼沉澱" if m_20d < -1.0 else "散戶整體融資水位增減有限")
+    q2_text = f"大盤融資維持率為 {cur_maint:.1f}%，近 3 日變動 {d3_maint:+.1f}%（{maint_trend}）；融資餘額近 1 日{'增加' if m_1d >= 0 else '減少'} {abs(m_1d):.1f} 億元，近 20 日累計增速為 {m_20d:+.1f}%（{m_trend}）。"
+
+    ret_now = latest.get("retail_ratio", 0.0)
+    d3_ret = round(ret_now - history[max(0, len(history) - 4)].get("retail_ratio", ret_now), 1)
+    ffut_now = int(latest.get("foreign_fut_oi", 0))
+    d3_ffut = int(metrics["d3_ffut"])
+    top10_now = int(latest.get("top10_spec_oi", 0))
+    d3_top10 = int(metrics["d3_top10"])
+    ret_trend = "散戶空單增加、提供潛在軋空燃料" if d3_ret < -1.5 else ("散戶偏多部位增加、慎防短線洗盤" if d3_ret > 1.5 else "散戶多空水位變動不大")
+    q3_text = f"小台與微台合併散戶多空比為 {ret_now:+.1f}%，近 3 日變動 {d3_ret:+.1f}%（{ret_trend}）；外資大台淨未平倉為 {ffut_now:+,} 口，近 3 日{'回補' if d3_ffut > 0 else '加空'} {abs(d3_ffut):,} 口；十大特定法人全月淨部位為 {top10_now:+,} 口，近 3 日變動 {d3_top10:+,} 口。"
+
+    pcr_now = latest.get("pc_oi_ratio", 105.0)
+    d1_pcr = round(pcr_now - history[max(0, len(history) - 2)].get("pc_oi_ratio", pcr_now), 1)
+    opt_now = latest.get("inst_opt_val", 0.0)
+    d3_optv = metrics["d3_optv"]
+    pcr_trend = "下檔賣權支撐轉強" if d1_pcr > 0.5 else ("下檔支撐防線略為鬆動" if d1_pcr < -0.5 else "下檔支撐水位持平")
+    opt_trend = "法人資金往偏多買權端移動" if d3_optv > 0.3 else ("法人資金往賣權避險端傾斜" if d3_optv < -0.3 else "法人選擇權淨金額變動平穩")
+    q4_text = f"選擇權未平倉 P/C 比來到 {pcr_now:.1f}%，較前一日{'上升' if d1_pcr >= 0 else '下滑'} {abs(d1_pcr):.1f}%（{pcr_trend}）；外資與自營商選擇權淨契約金額為 {opt_now:+.2f} 億元，近 3 日變動 {d3_optv:+.2f} 億元（{opt_trend}）。"
+
+    return [
+        {"title": "一、現貨大資金變化", "body": q1_text},
+        {"title": "二、信用與槓桿變化", "body": q2_text},
+        {"title": "三、期貨籌碼變化", "body": q3_text},
+        {"title": "四、選擇權籌碼變化", "body": q4_text}
+    ]
+
+
 def main():
     history = []
     if os.path.exists("history.json"):
@@ -458,14 +506,12 @@ def main():
     latest = history[-1]
     sdays = len(history)
 
-    # 1. 流量型 & 反指標 PR 值
     pr_spot = calc_pr([x.get("inst_spot_5d", 0) for x in history], latest.get("inst_spot_5d", 0))
     pr_sbl = calc_pr([x.get("sbl_change_k", 0) for x in history], latest.get("sbl_change_k", 0))
     pr_mchg = calc_pr([x.get("margin_chg_20d", 0) for x in history], latest.get("margin_chg_20d", 0))
     pr_ret = calc_pr([x.get("retail_ratio", 0) for x in history], latest.get("retail_ratio", 0))
     pr_pcr = calc_pr([x.get("pc_oi_ratio", 105) for x in history], latest.get("pc_oi_ratio", 105))
 
-    # 2. 趨勢型指標：70% 60日水位 PR + 30% 近3日增減斜率 PR
     maint_series = [x.get("margin_maint", 165.0) for x in history]
     maint_diffs = calc_3d_diffs(maint_series)
     d3_maint = round(maint_diffs[-1], 1)
@@ -498,7 +544,6 @@ def main():
     pr_d3_optv = calc_pr(optv_diffs, d3_optv)
     optv_score = round(0.70 * pr_optv + 0.30 * pr_d3_optv, 1)
 
-    # 3. 四大象限加權計分 (15% / 20% / 35% / 30%) + 單日重挫保護
     spot_score = 0.35 * pr_spot + 0.65 * (100 - pr_sbl)
     if latest.get("spot_today", 0.0) <= -300.0:
         spot_score = min(spot_score, 40.0)
@@ -509,7 +554,6 @@ def main():
     bull_score = round(0.15 * spot_score + 0.20 * margin_bull + 0.35 * fut_score + 0.30 * opt_score)
     temp_score = round(clamp(0.40 * pr_maint + 0.35 * pr_ret + 0.25 * pr_mchg))
 
-    # 4. 加權指數 20 日均線 (月線) 趨勢濾網
     valid_taiex = [x["taiex"] for x in history if x.get("taiex", 0) > 0]
     cur_taiex = valid_taiex[-1] if valid_taiex else 0.0
     ma20 = round(sum(valid_taiex[-20:]) / len(valid_taiex[-20:]), 1) if valid_taiex else 0.0
@@ -566,10 +610,17 @@ def main():
     if latest.get("pc_oi_ratio", 105) < 90:
         alerts.append(f"選擇權未平倉 P/C 比跌破 90%（目前 {latest['pc_oi_ratio']}%，下檔支撐轉弱）")
 
+    narrative = build_narrative(history, latest, {
+        "cur_maint": cur_maint,
+        "d3_maint": d3_maint,
+        "d3_ffut": d3_ffut,
+        "d3_top10": d3_top10,
+        "d3_optv": d3_optv
+    })
+
     chart_hist = history[-60:]
     span_label = f"{chart_hist[0]['date']} ~ {chart_hist[-1]['date']}（共 {len(chart_hist)} 交易日）"
     light = lambda score, inv=False: "green" if ((100 - score) if inv else score) >= 60 else ("red" if ((100 - score) if inv else score) <= 40 else "yellow")
-
     maint_light = "red" if (cur_maint < 148 or d3_maint <= -4.0) else ("yellow" if (cur_maint > 178 or d3_maint <= -2.0) else "green")
 
     output = {
@@ -581,6 +632,7 @@ def main():
         "temp_score": temp_score,
         "status": status,
         "alerts": alerts,
+        "narrative": narrative,
         "dimensions": [
             {"name": "一、現貨大資金", "weight": "15%", "items": [
                 {
@@ -639,56 +691,4 @@ def main():
                 },
                 {
                     "label": "外資大台淨未平倉",
-                    "value": f"{int(latest.get('foreign_fut_oi', 0)):+,} 口",
-                    "delta": f"近3日 {int(d3_ffut):+,} 口 / 綜合PR {int(ffut_score)}",
-                    "light": light(ffut_score),
-                    "pr": ffut_score,
-                    "meaning": "外資在臺股期貨（TX）留倉的淨多空口數，採 70% 近60日水位與 30% 近3日增減斜率綜合評分。",
-                    "guide": "綜合 PR 升高代表外資避險空單持續回補減輕；若近3日空單急增則分數同步下修，提防波段修正。",
-                    "series": [x.get("foreign_fut_oi", 0) for x in chart_hist]
-                },
-                {
-                    "label": "十大特定法人期貨淨額",
-                    "value": f"{int(latest.get('top10_spec_oi', 0)):+,} 口",
-                    "delta": f"近3日 {int(d3_top10):+,} 口 / 綜合PR {int(top10_score)}",
-                    "light": light(top10_score),
-                    "pr": top10_score,
-                    "meaning": "台指期前十大交易人中，排除自然人主力後的純機構法人全月份淨未平倉口數（70% 水位 + 30% 近3日方向）。",
-                    "guide": "代表純機構主力的中線方向共識。淨多單擴大或近3日空單明顯收斂時，代表大資金偏多定錨。",
-                    "series": [x.get("top10_spec_oi", 0) for x in chart_hist]
-                }
-            ]},
-            {"name": "四、選擇權籌碼", "weight": "30%", "items": [
-                {
-                    "label": "選擇權未平倉 P/C 比",
-                    "value": f"{latest.get('pc_oi_ratio', 105):.1f}%",
-                    "delta": "大於 110% 支撐偏強",
-                    "light": light(pr_pcr),
-                    "pr": pr_pcr,
-                    "meaning": "臺指選擇權全市場「賣權未平倉量 ÷ 買權未平倉量」的百分比。因莊家多以賣方收租為主，Put 越多代表下方支撐防線越厚。",
-                    "guide": "大於 110%~120% 代表下檔支撐強勁、盤勢偏多；跌破 90%~100% 代表下檔防線鬆動、上方壓力轉重。",
-                    "series": [x.get("pc_oi_ratio", 105) for x in chart_hist]
-                },
-                {
-                    "label": "外資+自營選擇權淨金額",
-                    "value": f"{latest.get('inst_opt_val', 0):+.2f} 億",
-                    "delta": f"近3日 {d3_optv:+.2f} 億 / 綜合PR {int(optv_score)}",
-                    "light": light(optv_score),
-                    "pr": optv_score,
-                    "meaning": "外資與自營商留倉的「買權淨契約金額 − 賣權淨契約金額」（70% 水位 + 30% 近3日變化），過濾深度價外樂透單雜訊。",
-                    "guide": "正值擴大代表法人用真金白銀重壓買權看漲；近3日急轉負值代表法人重金買進賣權避險或看跌。",
-                    "series": [x.get("inst_opt_val", 0) for x in chart_hist]
-                }
-            ]}
-        ]
-    }
-
-    with open("history.json", "w", encoding="utf-8") as f:
-        json.dump(history, f, ensure_ascii=False, indent=2)
-    with open("data.json", "w", encoding="utf-8") as f:
-        json.dump(output, f, ensure_ascii=False, indent=2)
-    print(f"Done: {latest['date']} ({sdays} days, TAIEX={cur_taiex}, MA20={ma20})")
-
-
-if __name__ == "__main__":
-    main()
+                    "value": f"{int(latest.get('foreign_fut_oi', 0)):
