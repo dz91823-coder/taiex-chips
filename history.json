@@ -1138,5 +1138,24 @@
     "maint_source": "指數與融資動態推估",
     "inst_spot_5d": -871.5,
     "margin_chg_20d": 33.6
+  },
+  {
+    "spot_today": -300.3,
+    "sbl_change_k": -147174.0,
+    "margin_bal": 4290.9,
+    "margin_chg_1d": 14.5,
+    "retail_ratio": 8.4,
+    "mtx_retail_ratio": -11.0,
+    "tmf_retail_ratio": 54.5,
+    "foreign_fut_oi": -107503.0,
+    "top10_spec_oi": 366.0,
+    "pc_oi_ratio": 50.6,
+    "inst_opt_val": -20.31,
+    "date": "2026-12-08",
+    "taiex": 38976.81,
+    "margin_maint": 166.5,
+    "maint_source": "指數與融資動態推估",
+    "inst_spot_5d": -997.5,
+    "margin_chg_20d": 34.1
   }
 ]
