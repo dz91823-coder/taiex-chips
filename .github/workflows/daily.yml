@@ -2,7 +2,7 @@ name: Daily TAIEX Chips Update
 
 on:
   schedule:
-    - cron: '30 14 * * 1-5'
+    - cron: '37 14 * * 1-5'
   workflow_dispatch:
 
 permissions:
