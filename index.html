@@ -87,8 +87,20 @@
       border-top: 1px dashed var(--border); font-size: 0.8rem; color: var(--muted);
     }
     .item.open .detail { display: block; }
-    .detail-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .spark { width: 100%; height: 52px; margin: 8px 0 4px; display: block; }
+    .detail-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--text); }
+    .spark { width: 100%; height: 52px; margin: 8px 0; display: block; }
+    .explain-box {
+      background: rgba(11, 17, 32, 0.55); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 10px; line-height: 1.55;
+    }
+    .explain-row + .explain-row { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(36, 50, 82, 0.6); }
+    .tag {
+      display: inline-block; font-size: 0.72rem; font-weight: 700;
+      padding: 1px 6px; border-radius: 4px; margin-right: 5px;
+      background: rgba(56, 189, 248, 0.15); color: var(--blue);
+    }
+    .tag.guide { background: rgba(16, 185, 129, 0.15); color: var(--green); }
+    .explain-text { color: #cbd5e1; }
     .footer-tip { text-align: center; font-size: 0.75rem; color: var(--muted); margin-top: 16px; }
   </style>
 </head>
@@ -101,7 +113,7 @@
   <section class="hero" id="hero">
     <div class="hero-top">
       <div class="badge" id="status-badge">⏳ 讀取中</div>
-      <div class="meta" id="chart-hint">點擊任一指標可展開 60 日走勢</div>
+      <div class="meta" id="chart-hint">點擊任一指標可展開 60 日走勢與判讀說明</div>
     </div>
     <div class="hero-title" id="status-title">正在同步最新籌碼數據...</div>
     <div class="hero-desc" id="status-summary"></div>
@@ -189,7 +201,12 @@
                     <span>${spanText}</span>
                   </div>
                   ${buildSparkline(it.series)}
-                  <div>${it.desc}</div>
+                  <div class="explain-box">
+                    ${it.meaning ? `
+                      <div class="explain-row"><span class="tag">指標含義</span><span class="explain-text">${it.meaning}</span></div>
+                      <div class="explain-row"><span class="tag guide">實戰判讀</span><span class="explain-text">${it.guide}</span></div>
+                    ` : `<div class="explain-text">${it.desc || ""}</div>`}
+                  </div>
                 </div>
               </div>
             `).join("")}
