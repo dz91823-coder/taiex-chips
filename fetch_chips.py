@@ -50,6 +50,8 @@ def to_num(v):
 
 
 def fmt_s(v, dec=1, unit=""):
+    if abs(v) < 1e-9:
+        v = 0.0
     sign = "+" if v > 0 else ""
     if dec == 0:
         return sign + "{:,}".format(int(round(v))) + unit
@@ -57,6 +59,8 @@ def fmt_s(v, dec=1, unit=""):
 
 
 def fmt_p(v, dec=1, unit=""):
+    if abs(v) < 1e-9:
+        v = 0.0
     if dec == 0:
         return "{:,}".format(int(round(v))) + unit
     return ("{:,.%df}" % dec).format(v) + unit
@@ -580,6 +584,7 @@ def main():
             "title": "籌碼極度悲觀，留意賣壓宣洩落底",
             "summary": ma_info + "。市場溫度降至冰點區或維持率逼近追繳線，賣壓宣洩中、靜待法人回補止跌。"
         }
+        action_tip = "操作提醒：斷頭賣壓宣洩中，嚴控槓桿避免追殺；靜待借券回補與外資期貨空單收斂再分批承接。"
     elif bull_score >= 52 and below_ma20:
         status = {
             "key": "rebound",
@@ -587,6 +592,7 @@ def main():
             "title": "技術面仍在月線之下，但籌碼出現止跌背離",
             "summary": ma_info + "。大盤價格仍處空頭慣性、不宜重壓抄底，但法人空單回補或散戶追空已使籌碼轉強，慎防空單遭急彈軋空。"
         }
+        action_tip = "操作提醒：價格仍在月線下勿重壓摸底，但空方部位應分批獲利或調低 Delta，提防急彈軋空。"
     elif bull_score >= 52 and temp_score >= 72:
         status = {
             "key": "overheated",
@@ -594,6 +600,7 @@ def main():
             "title": "多頭趨勢延續但槓桿溫度偏高",
             "summary": ma_info + "。大盤站穩月線但融資熱度或散戶作多進入高檔警戒區，慎防急回洗盤。"
         }
+        action_tip = "操作提醒：順勢偏多但切忌過度追高，留意高檔獲利了結與盤中急洗風險。"
     elif bull_score >= 52:
         status = {
             "key": "tailwind",
@@ -601,6 +608,7 @@ def main():
             "title": "大盤站穩月線且籌碼結構偏多",
             "summary": ma_info + "。價格趨勢與法人期權籌碼同步偏多支撐，散戶未過度擁擠追價。"
         }
+        action_tip = "操作提醒：價量與籌碼同步偏多，維持既有偏多節奏與紀律操作即可。"
     else:
         status = {
             "key": "headwind",
@@ -608,6 +616,34 @@ def main():
             "title": "法人籌碼偏空且下檔防線鬆動",
             "summary": ma_info + "。法人期權持續偏空調節且短線動能轉弱，防守優先。"
         }
+        action_tip = "操作提醒：技術與籌碼同步走弱，降低多頭曝險、保留現金等待止跌訊號。"
+
+    spot_credit_avg = int(round((spot_score + margin_bull) / 2.0))
+    deriv_avg = int(round((fut_score + opt_score) / 2.0))
+    if deriv_avg - spot_credit_avg >= 12:
+        chip_struct = (
+            "籌碼結構：期權衍生品偏多（均分 " + str(deriv_avg)
+            + "），但現貨與信用偏弱（均分 " + str(spot_credit_avg)
+            + "），呈現法人期權先行回補、現貨仍在調節的背離格局。"
+        )
+    elif spot_credit_avg - deriv_avg >= 12:
+        chip_struct = (
+            "籌碼結構：現貨與信用尚穩（均分 " + str(spot_credit_avg)
+            + "），但期權衍生品轉弱（均分 " + str(deriv_avg)
+            + "），法人已開始在期權市場提前避險鎖利。"
+        )
+    else:
+        chip_struct = (
+            "籌碼結構：現貨信用（均分 " + str(spot_credit_avg)
+            + "）與期權衍生品（均分 " + str(deriv_avg)
+            + "）方向一致，多空訊號同步性高。"
+        )
+
+    analysis = [
+        "技術位階：" + ma_info + ("，短線均線仍呈空方壓力。" if below_ma20 else "，短線站穩月線多方支撐。"),
+        chip_struct,
+        action_tip
+    ]
 
     tmf_ret = to_num(latest.get("tmf_retail_ratio"))
     alerts = []
@@ -636,6 +672,7 @@ def main():
         "bull_score": bull_score,
         "temp_score": temp_score,
         "status": status,
+        "analysis": analysis,
         "alerts": alerts,
         "dimensions": [
             {
