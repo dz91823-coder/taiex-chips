@@ -63,6 +63,17 @@
       padding-bottom: 12px; margin-bottom: 12px;
       border-bottom: 1px solid var(--border); line-height: 1.45;
     }
+    .scenario-box {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;
+    }
+    .scenario-tag {
+      font-size: 0.88rem; font-weight: 800; color: #38bdf8; margin-bottom: 4px;
+    }
+    .scenario-desc {
+      font-size: 0.84rem; color: #e2e8f0; line-height: 1.6;
+    }
     .report-sec + .report-sec { margin-top: 12px; }
     .report-sec-title {
       font-size: 0.88rem; font-weight: 700; color: #7dd3fc;
@@ -74,7 +85,7 @@
     .report-bullets {
       padding-left: 18px; font-size: 0.86rem; color: #cbd5e1; line-height: 1.68;
     }
-    .report-bullets li + li { margin-top: 5px; }
+    .report-bullets li + li { margin-top: 6px; }
     .hl-pos { color: var(--green); font-weight: 700; }
     .hl-neg { color: #f87171; font-weight: 700; }
     .hl-warn { color: var(--yellow); font-weight: 700; }
@@ -176,7 +187,16 @@
   <script>
     function parseNum(str) {
       if (!str) return 0;
-      const m = String(str).replace(/,/g, "").match(/-?\d+(\.\d+)?/);
+      const m = String(str).replace(/,/g, "").match(/[+-]?\d+(\.\d+)?/);
+      return m ? parseFloat(m[0]) : 0;
+    }
+
+    function parseAfter(str, keyword) {
+      if (!str) return 0;
+      const s = String(str).replace(/,/g, "");
+      const idx = keyword ? s.indexOf(keyword) : 0;
+      const sub = idx >= 0 ? s.slice(idx + keyword.length) : s;
+      const m = sub.match(/[+-]?\d+(\.\d+)?/);
       return m ? parseFloat(m[0]) : 0;
     }
 
@@ -187,7 +207,6 @@
       const spotIt = getItem(0, 0);
       const sblIt = getItem(0, 1);
       const maintIt = getItem(1, 0);
-      const mchgIt = getItem(1, 1);
       const retIt = getItem(2, 0);
       const ffutIt = getItem(2, 1);
       const top10It = getItem(2, 2);
@@ -197,8 +216,10 @@
       const spot5d = parseNum(spotIt.value);
       const sblChg = parseNum(sblIt.value);
       const maintVal = parseNum(maintIt.value);
+      const maintD3 = parseAfter(maintIt.delta, "近3日");
       const retVal = parseNum(retIt.value);
       const ffutVal = parseNum(ffutIt.value);
+      const ffutD3 = parseAfter(ffutIt.delta, "近3日");
       const pcrVal = parseNum(pcrIt.value);
       const optvVal = parseNum(optvIt.value);
 
@@ -207,77 +228,106 @@
       const isBelowMa = maPart.includes("乖離 -");
       const key = (d.status && d.status.key) || "headwind";
 
-      // 1. 標題定調
+      // 1. 標題與核心劇本定調（拆解訊號打架的矛盾）
       let headline = "【盤後籌碼深度報告】";
-      if (key === "freezing") {
-        headline += "市場情緒進入恐慌冰點，靜待法人回補與籌碼落底訊號";
-      } else if (key === "rebound") {
-        headline += "大盤仍在月線之下，但法人回補與散戶追空醞釀跌深反彈";
-      } else if (key === "overheated") {
-        headline += "多頭架構延續但槓桿溫度過熱，慎防高檔獲利了結震盪";
-      } else if (key === "tailwind") {
+      let scenarioTag = "";
+      let scenarioDesc = "";
+
+      const shortCovering = (sblChg <= -10000 || ffutD3 >= 2000);
+      const retailCrowdedLong = (retVal >= 15 || maintD3 <= -3.5);
+
+      if (key === "freezing" || maintVal < 145) {
+        headline += "融資維持率逼近追繳線，恐慌賣壓宣洩靜待落底";
+        scenarioTag = "🧊 今日劇本：恐慌超跌落底劇本（斷頭賣壓集中宣洩）";
+        scenarioDesc = "大盤融資維持率跌破追繳警戒線，市場進入非理性殺盤尾聲。此時忌追殺低點，靜待借券與外資期貨連續回補確認止跌。";
+      } else if (shortCovering && retailCrowdedLong) {
+        headline += "法人空單減壓與散戶逆勢接刀並存，提防雙巴震盪洗盤";
+        scenarioTag = "⚔️ 今日劇本：雙巴震盪洗盤劇本（法人空單減壓 ＋ 散戶多單未清）";
+        scenarioDesc = "看似利多與利空打架，實則反映「舊空單獲利了結（借券回補）、但散戶接刀浮額未洗淨（微台偏多、莊家 P/C 防線退守）」。此結構極易走出「急殺 → 暴力反彈 → 遇壓再回測」的雙巴盤，反彈先看技術性修正而非 V 轉。";
+      } else if ((key === "rebound" || d.bull_score >= 52) && retVal <= -10) {
+        headline += "法人回補轉強搭配散戶逆勢追空，醞釀軋空反彈動能";
+        scenarioTag = "🚀 今日劇本：軋空反彈劇本（法人期權回補 ＋ 散戶追空提供燃料）";
+        scenarioDesc = "微台與小台散戶大舉偏空，而法人衍生品與借券同步回補，籌碼面已具備軋空條件；若在月線之下則先以跌深反彈視之，站穩月線將轉為波段攻勢。";
+      } else if (key === "overheated" || d.temp_score >= 72) {
+        headline += "多頭架構延續但槓桿溫度過熱，慎防高檔獲利鎖利震盪";
+        scenarioTag = "⚠️ 今日劇本：高檔過熱震盪劇本（多頭趨勢仍在 ＋ 散戶槓桿偏熱）";
+        scenarioDesc = "市場溫度進入高檔警戒區，融資與散戶追價情緒偏高，盤中容易出現急洗籌碼的劇烈震盪，操作上宜守不追高。";
+      } else if (key === "tailwind" || (d.bull_score >= 52 && !isBelowMa)) {
         headline += "指數站穩月線且法人期權偏多支撐，多頭格局健康延續";
+        scenarioTag = "🌊 今日劇本：順勢推升劇本（價量站穩月線 ＋ 法人期權同步偏多）";
+        scenarioDesc = "價格趨勢與高權重期權籌碼方向一致，且散戶未過度擁擠追價，屬於籌碼結構最乾淨的順風格局。";
       } else {
         headline += isBelowMa
           ? "大盤跌破月線負乖離擴大，法人調節下短線防守為先"
           : "法人期權動能轉弱，高檔震盪格局宜控管部位風險";
+        scenarioTag = "🩸 今日劇本：主跌段尋底劇本（法人期權偏空調節 ＋ 下檔防線退守）";
+        scenarioDesc = "大盤價格受制於月線反壓，且占 65% 權重的期權衍生品偏空防守，下檔保護傘縮小，策略以降低槓桿與保留現金為主。";
       }
 
-      // 2. 第一段：盤勢總評與技術位階
+      // 2. 第一段：盤勢總評與技術位階（三步判讀第一步：大方向定調）
       let sec1 = `最新盤後數據顯示，${maPart}。`;
       if (isBelowMa) {
-        sec1 += `短中期均線轉為蓋頭反壓，整體多空動能評分為 <span class="hl-neg">${d.bull_score} 分</span>，`;
+        sec1 += `指數處於月線之下，短中期均線轉為蓋頭反壓，整體多空動能評分為 <span class="hl-neg">${d.bull_score} 分</span>（期權衍生品占 65% 權重）。`;
       } else {
-        sec1 += `價格維持在月線支撐之上，整體多空動能評分為 <span class="hl-pos">${d.bull_score} 分</span>，`;
+        sec1 += `價格維持在月線支撐之上，整體多空動能評分為 <span class="hl-pos">${d.bull_score} 分</span>（期權衍生品占 65% 權重）。`;
       }
       if (d.temp_score <= 32) {
-        sec1 += `市場溫度降至 <span class="hl-warn">${d.temp_score}°</span> 偏冷區間，反映短線殺盤後市場情緒趨於謹慎，波動放大但下檔亦接近超賣區。`;
+        sec1 += `市場溫度降至 <span class="hl-warn">${d.temp_score}°</span> 偏冷區間，短線波動率顯著放大，下檔雖接近超賣但仍須防範急殺慣性。`;
       } else if (d.temp_score >= 72) {
-        sec1 += `市場溫度升至 <span class="hl-neg">${d.temp_score}°</span> 高檔警戒區，融資與散戶追價熱度偏高，須提防盤中急洗震盪。`;
+        sec1 += `市場溫度升至 <span class="hl-neg">${d.temp_score}°</span> 高檔警戒區，須提防高檔多殺多洗盤。`;
       } else {
-        sec1 += `市場溫度落在 <span class="hl-pos">${d.temp_score}°</span> 中性健康區間，籌碼換手秩序尚稱穩定。`;
+        sec1 += `市場溫度落在 <span class="hl-pos">${d.temp_score}°</span> 中性區間。`;
       }
 
-      // 3. 第二段：四大象限籌碼交叉解讀
-      const b1 = spot5d >= 0 && sblChg <= 0
+      // 3. 第二段：四大象限籌碼交叉解讀（三步判讀第二步：區分「減壓訊號」與「清洗訊號」）
+      const b1 = spot5d < 0 && sblChg < 0
+        ? `外資與投信近 5 日現貨累計賣超 <span class="hl-neg">${spotIt.value}</span>（${spotIt.delta}），現貨提款壓力未除；但借券賣出餘額單日大減 <span class="hl-pos">${sblIt.value}</span>，代表空方資金趁急跌<strong>「舊空單獲利了結還券（減壓訊號）」</strong>，並非反手大舉做多，能緩和跌勢並醞釀反彈，但尚未扭轉空方趨勢。`
+        : spot5d >= 0 && sblChg <= 0
         ? `外資與投信近 5 日累計買超 <span class="hl-pos">${spotIt.value}</span>（${spotIt.delta}），且借券賣出餘額日減 <span class="hl-pos">${sblIt.value}</span>，現貨買盤與空單還券同步偏多。`
-        : spot5d < 0 && sblChg < 0
-        ? `外資與投信近 5 日累計賣超 <span class="hl-neg">${spotIt.value}</span>（${spotIt.delta}），現貨提款壓力未除；但借券賣出餘額單日減少 <span class="hl-pos">${sblIt.value}</span>，顯示部分空方資金趁下跌逢低買回還券，多空出現分歧。`
-        : `外資與投信近 5 日累計 <span class="${spot5d >= 0 ? 'hl-pos' : 'hl-neg'}">${spotIt.value}</span>（${spotIt.delta}），借券賣出餘額日變動 <span class="${sblChg <= 0 ? 'hl-pos' : 'hl-neg'}">${sblIt.value}</span>，持續追蹤法人現貨調節力道。`;
+        : `外資與投信近 5 日累計 <span class="${spot5d >= 0 ? 'hl-pos' : 'hl-neg'}">${spotIt.value}</span>（${spotIt.delta}），借券賣出餘額日變動 <span class="${sblChg <= 0 ? 'hl-pos' : 'hl-neg'}">${sblIt.value}</span>，持續追蹤現貨資金調節力道。`;
 
       const b2 = retVal >= 15
-        ? `大盤融資維持率目前為 <span class="hl-warn">${maintIt.value}</span>（${maintIt.delta}），同時小微台散戶多空比達 <span class="hl-neg">${retIt.value}</span>，顯示散戶在盤勢波動中仍偏向逆勢作多接刀，短線籌碼穩定度受考驗。`
+        ? `大盤融資維持率為 <span class="hl-warn">${maintIt.value}</span>（${maintIt.delta}），且小微台散戶多空比高達 <span class="hl-neg">${retIt.value}</span>，顯示散戶仍在逆勢作多接刀，<strong>「多方浮額尚未清洗乾淨（清洗訊號）」</strong>，主力拉抬幫散戶解套的意願低，反彈遇壓易再回測。`
         : retVal <= -15
-        ? `大盤融資維持率為 ${maintIt.value}（${maintIt.delta}），而小微台散戶多空比降至 <span class="hl-pos">${retIt.value}</span>，散戶偏空避險情緒濃厚，反而有利於累積後續軋空燃料。`
+        ? `大盤融資維持率為 ${maintIt.value}（${maintIt.delta}），而小微台散戶多空比降至 <span class="hl-pos">${retIt.value}</span>，散戶偏空避險情緒濃厚，有利於累積後續軋空燃料。`
         : `大盤融資維持率為 ${maintIt.value}（${maintIt.delta}），小微台散戶多空比為 ${retIt.value}，槓桿與散戶部位維持中性水位。`;
 
-      const b3 = `外資大台淨未平倉為 <span class="${ffutVal >= 0 ? 'hl-pos' : 'hl-warn'}">${ffutIt.value}</span>（十大特定法人 ${top10It.value}）；選擇權未平倉 P/C 比為 <span class="${pcrVal >= 100 ? 'hl-pos' : 'hl-neg'}">${pcrIt.value}</span>，外資加自營選擇權淨契約金額為 <span class="${optvVal >= 0 ? 'hl-pos' : 'hl-neg'}">${optvIt.value}</span>${pcrVal < 90 ? "，P/C 比低於 90% 顯示莊家下檔賣權支撐防線退守。" : "，反映法人在衍生品市場的實質多空佈局方向。"}`;
+      const b3 = `外資大台淨未平倉為 <span class="${ffutVal >= 0 ? 'hl-pos' : 'hl-warn'}">${ffutIt.value}</span>（十大特定法人 ${top10It.value}）；選擇權未平倉 P/C 比為 <span class="${pcrVal >= 100 ? 'hl-pos' : 'hl-neg'}">${pcrIt.value}</span>，外資加自營選擇權淨契約金額為 <span class="${optvVal >= 0 ? 'hl-pos' : 'hl-neg'}">${optvIt.value}</span>${pcrVal < 90 ? "。P/C 比跌破 90% 顯示莊家因波動率飆升而撤退避險，下檔賣權支撐防線退守，短線尾部風險仍高。" : "，反映法人在衍生品市場的實質多空佈局方向。"}`;
 
-      // 4. 第三段：操作策略與部位風控建議
-      let actions = [];
-      if (key === "headwind" || key === "freezing") {
-        actions.push(`<strong>現貨與槓桿部位：</strong>在加權指數未站回短期均線、且散戶多空比未明顯降溫前，切忌一次性重壓摸底；若執行逢低分批佈局紀律，務必嚴格控管單日加碼上限並保留充足現金。`);
-        actions.push(`<strong>期權避險與佈局：</strong>選擇權 P/C 比偏低代表下檔保護傘縮小，賣方策略應下調 Delta 風險暴露（收斂至較保守的 0.15 區間或拉寬保護翼），避免在急殺段過度曝險。`);
-      } else if (key === "rebound") {
-        actions.push(`<strong>現貨與槓桿部位：</strong>價格仍在月線之下屬反彈格局而非回升，切勿過度追高，逢反彈靠近均線反壓時宜檢視汰弱留強。`);
-        actions.push(`<strong>期權避險與佈局：</strong>法人空單回補搭配散戶追空容易觸發急彈軋空，既有空方部位應分批獲利或調低部位槓桿。`);
-      } else if (key === "overheated") {
-        actions.push(`<strong>現貨與槓桿部位：</strong>多頭趨勢延續但市場溫度偏熱，現貨持股可續抱但不再追價加碼，靜待量縮拉回再行承接。`);
-        actions.push(`<strong>期權避險與佈局：</strong>高檔乖離擴大時盤中震盪加劇，賣方策略宜維持中性 Delta（約 0.18）並設定好停利移動停損。`);
+      // 4. 第三段：實戰策略與選擇權建議 Delta 區間（三步判讀第三步：對應操作調整）
+      let deltaGuide = "";
+      if (pcrVal < 90 || d.temp_score <= 32 || d.temp_score >= 75 || isBelowMa) {
+        deltaGuide = `目前處於「${isBelowMa ? "月線反壓" : "高波動"}${pcrVal < 90 ? "＋P/C 比低於 90% 防線退守" : ""}」環境，單日刷洗幅度大，選擇權賣方或價差策略建議收斂至<span class="hl-warn">保守防禦區間（目標 Delta 約 0.15）</span>並拉寬保護翼，寧可少收權利金也避免硬扛急殺風險。`;
+      } else if (d.bull_score >= 58 && pcrVal >= 110 && d.temp_score >= 35 && d.temp_score <= 68) {
+        deltaGuide = `目前大盤站穩月線且 P/C 比支撐厚實，波動秩序穩定，選擇權策略可依紀律採用<span class="hl-pos">順風積極區間（目標 Delta 約 0.20）</span>佈局。`;
       } else {
-        actions.push(`<strong>現貨與槓桿部位：</strong>價量與法人期權結構同步偏多，維持既有分批與波段操作節奏即可，留意指標是否出現過熱背離。`);
-        actions.push(`<strong>期權避險與佈局：</strong>下檔 P/C 比支撐穩固，可依既定交易紀律執行偏多價差或賣方收租策略（Delta 約 0.18～0.20）。`);
+        deltaGuide = `目前多空與波動度處於中性震盪區間，選擇權策略建議採用<span class="hl-pos">穩健中性區間（目標 Delta 約 0.18）</span>執行，並嚴設移動停損。`;
+      }
+
+      let spotAction = "";
+      if (isBelowMa || key === "headwind" || key === "freezing") {
+        spotAction = `借券回補代表進入超賣區、不宜恐慌殺低，但散戶多單尚未洗淨前切忌重壓摸底；逢低承接請嚴格執行<strong>定額分批</strong>紀律，保留銀彈待「微台散戶多空比明顯降溫」或「指數站回短期均線」再放大部位。`;
+      } else if (key === "rebound") {
+        spotAction = `價格仍在月線之下屬跌深反彈格局，切勿過度追價，逢反彈靠近均線反壓時宜檢視持股並汰弱留強。`;
+      } else if (key === "overheated") {
+        spotAction = `多頭趨勢延續但市場溫度偏熱，現貨持股可續抱但不再追高加碼，靜待量縮拉回再行承接。`;
+      } else {
+        spotAction = `價量與法人期權結構同步偏多，維持既有分批與波段操作節奏即可，持續觀察溫度計是否進入過熱區。`;
       }
 
       return `
-        <div class="report-header">📑 投顧級盤勢深度分析報告</div>
+        <div class="report-header">📑 投顧級盤勢深度分析報告（三步收斂判讀）</div>
         <div class="report-headline">${headline}</div>
+        <div class="scenario-box">
+          <div class="scenario-tag">${scenarioTag}</div>
+          <div class="scenario-desc">${scenarioDesc}</div>
+        </div>
         <div class="report-sec">
-          <div class="report-sec-title">一、盤勢總評與技術位階</div>
+          <div class="report-sec-title">一、盤勢總評與大方向定調</div>
           <div class="report-sec-body">${sec1}</div>
         </div>
         <div class="report-sec">
-          <div class="report-sec-title">二、四大象限籌碼交叉解讀</div>
+          <div class="report-sec-title">二、四象限籌碼交叉解讀（減壓訊號 vs. 清洗訊號）</div>
           <ul class="report-bullets">
             <li><strong>現貨與借券：</strong>${b1}</li>
             <li><strong>信用與散戶：</strong>${b2}</li>
@@ -285,9 +335,10 @@
           </ul>
         </div>
         <div class="report-sec">
-          <div class="report-sec-title">三、操作策略與部位風控建議</div>
+          <div class="report-sec-title">三、實戰操作與選擇權 Delta 風控建議</div>
           <ul class="report-bullets">
-            ${actions.map(a => `<li>${a}</li>`).join("")}
+            <li><strong>現貨與槓桿部位：</strong>${spotAction}</li>
+            <li><strong>選擇權策略風控：</strong>${deltaGuide}</li>
           </ul>
         </div>
       `;
