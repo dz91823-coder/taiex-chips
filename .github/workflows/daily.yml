@@ -2,7 +2,8 @@ name: Daily TAIEX Chips Update
 
 on:
   schedule:
-    - cron: '37 14 * * 1-5'
+    - cron: '37 14 * * 1-5'  # 台灣時間 22:37（避開半點塞車潮，第一輪自動抓取）
+    - cron: '13 15 * * 1-5'  # 台灣時間 23:13（自動雙保險，確保當日完整結算）
   workflow_dispatch:
 
 permissions:
@@ -12,8 +13,13 @@ jobs:
   update-chips:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
+      - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: Run scraper and scoring
         run: python3 fetch_chips.py
@@ -23,5 +29,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data.json history.json
-          git diff --staged --quiet || git commit -m "chore: update taiex chips data"
+          git diff --staged --quiet || git commit -m "chore: update TAIEX chips data"
           git push
