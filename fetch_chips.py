@@ -170,18 +170,16 @@ def get_twse_daily(ymd=""):
                 pi, ci = (8, 12) if len(last) >= 13 else (2, 6)
             ps, cs = to_num(last[pi]) / 1000.0, to_num(last[ci]) / 1000.0
             if cs > 0:
-                out["sbl_change_k"] = round(cs - ps, 1)
+                out["sbl_change_k"] = round(cs - ps, 0)
     except Exception:
         pass
     return out
 
 
-# 單段 <= 28 天期交所 CSV 抓取 (避開期交所 30 天查詢上限)
 def _fetch_taifex_chunk(start_dt, end_dt, by_d):
     s_str, e_str = start_dt.strftime("%Y/%m/%d"), end_dt.strftime("%Y/%m/%d")
     ed = lambda d: by_d.setdefault(d, {})
 
-    # 1. 選擇權 P/C 比
     try:
         rd = csv.reader(io.StringIO(http_post("https://www.taifex.com.tw/cht/3/pcRatioDown", {"queryStartDate": s_str, "queryEndDate": e_str})))
         hd = next(rd, [])
@@ -195,7 +193,6 @@ def _fetch_taifex_chunk(start_dt, end_dt, by_d):
     except Exception:
         pass
 
-    # 2. 三大法人期貨未平倉
     fmap = {}
     try:
         rd = csv.reader(io.StringIO(http_post("https://www.taifex.com.tw/cht/3/futContractsDateDown", {"queryStartDate": s_str, "queryEndDate": e_str, "commodityId": ""})))
@@ -227,7 +224,6 @@ def _fetch_taifex_chunk(start_dt, end_dt, by_d):
     except Exception:
         pass
 
-    # 3. 全市場期貨未平倉 -> 計算小台+微台散戶多空比
     omap = {}
     for cid, kname in [("MTX", "mtx_oi"), ("TMF", "tmf_oi")]:
         try:
@@ -261,7 +257,6 @@ def _fetch_taifex_chunk(start_dt, end_dt, by_d):
             ed(d)["retail_ratio"] = round((-inst["mtx"] / mo) * 100, 1)
             ed(d)["mtx_retail_ratio"] = round((-inst["mtx"] / mo) * 100, 1)
 
-    # 4. 選擇權三大法人契約金額 (外資 + 自營商，千元 -> 億元)
     try:
         rd = csv.reader(io.StringIO(http_post("https://www.taifex.com.tw/cht/3/callsAndPutsDateDown", {"queryStartDate": s_str, "queryEndDate": e_str, "commodityId": "TXO"})))
         hd = next(rd, [])
@@ -284,7 +279,6 @@ def _fetch_taifex_chunk(start_dt, end_dt, by_d):
     except Exception:
         pass
 
-    # 5. 十大特定法人台指期淨部位 (全月份)
     try:
         rd = csv.reader(io.StringIO(http_post("https://www.taifex.com.tw/cht/3/largeTraderFutDown", {"queryStartDate": s_str, "queryEndDate": e_str, "commodityId": "TX"})))
         hd = next(rd, [])
@@ -445,16 +439,17 @@ def main():
     pr_pcr = calc_pr([x.get("pc_oi_ratio", 105) for x in history], latest.get("pc_oi_ratio", 105))
     pr_optv = calc_pr([x.get("inst_opt_val", 0) for x in history], latest.get("inst_opt_val", 0))
 
+    # 調整後權重：現貨 15% (借券 65% + 買賣超 35%) / 信用 20% / 期貨 35% / 選擇權 30%
     bull_score = round(
-        0.25 * (0.65 * pr_spot + 0.35 * (100 - pr_sbl))
-        + 0.25 * clamp(100 - abs(latest.get("margin_maint", 165) - 166) * 2.2)
-        + 0.25 * (0.45 * (100 - pr_ret) + 0.35 * pr_ffut + 0.20 * pr_top10)
-        + 0.25 * (0.55 * pr_pcr + 0.45 * pr_optv)
+        0.15 * (0.35 * pr_spot + 0.65 * (100 - pr_sbl))
+        + 0.20 * clamp(100 - abs(latest.get("margin_maint", 165) - 166) * 2.2)
+        + 0.35 * (0.45 * (100 - pr_ret) + 0.35 * pr_ffut + 0.20 * pr_top10)
+        + 0.30 * (0.55 * pr_pcr + 0.45 * pr_optv)
     )
     temp_score = round(clamp(0.40 * pr_maint + 0.35 * pr_ret + 0.25 * pr_mchg))
 
     if bull_score >= 52 and temp_score < 72:
-        status = {"key": "tailwind", "badge": "🟢 順風健康", "title": "籌碼結構偏多且尚未過熱", "summary": f"基於近 {sdays} 個真實交易日統計，法人現貨與衍生品籌碼偏多支撐，散戶未過度擁擠追價。"}
+        status = {"key": "tailwind", "badge": "🟢 順風健康", "title": "籌碼結構偏多且尚未過熱", "summary": f"基於近 {sdays} 個真實交易日統計，法人期權與衍生品籌碼偏多支撐，散戶未過度擁擠追價。"}
     elif bull_score >= 52 and temp_score >= 72:
         status = {"key": "overheated", "badge": "🟡 高檔過熱", "title": "多頭趨勢延續但槓桿溫度偏高", "summary": f"基於近 {sdays} 個真實交易日統計，趨勢仍偏多但融資熱度或散戶作多進入高檔警戒區，慎防急回洗盤。"}
     elif bull_score < 52 and temp_score <= 28:
@@ -485,22 +480,103 @@ def main():
         "status": status,
         "alerts": alerts,
         "dimensions": [
-            {"name": "一、現貨大資金", "weight": "25%", "items": [
-                {"label": "外資+投信近5日累計", "value": f"{latest.get('inst_spot_5d', 0):+.1f} 億", "delta": f"今日 {latest.get('spot_today', 0):+.1f} 億", "light": light(pr_spot), "pr": pr_spot, "desc": f"真金白銀現貨推升動能（近 {sdays} 日 PR {pr_spot}）。", "series": [x.get("inst_spot_5d", 0) for x in chart_hist]},
-                {"label": "借券賣出餘額日變動", "value": f"{latest.get('sbl_change_k', 0):+.1f} 千張", "delta": "負值代表法人回補", "light": light(pr_sbl, True), "pr": round(100 - pr_sbl, 1), "desc": "外資放空現貨核心指標，餘額持續減少代表空單回補偏多。", "series": [x.get("sbl_change_k", 0) for x in chart_hist]}
+            {"name": "一、現貨大資金", "weight": "15%", "items": [
+                {
+                    "label": "外資+投信近5日累計",
+                    "value": f"{latest.get('inst_spot_5d', 0):+.1f} 億",
+                    "delta": f"今日 {latest.get('spot_today', 0):+.1f} 億",
+                    "light": light(pr_spot),
+                    "pr": pr_spot,
+                    "meaning": "剔除自營商權證與 ETF 被動避險雜訊後，外資與投信近 5 個交易日真金白銀買賣超的累計金額。",
+                    "guide": "正值持續擴大代表大資金中期推升動能強；若急轉負值代表法人現貨提款調節。",
+                    "series": [x.get("inst_spot_5d", 0) for x in chart_hist]
+                },
+                {
+                    "label": "借券賣出餘額日變動",
+                    "value": f"{int(round(latest.get('sbl_change_k', 0))):+,} 張",
+                    "delta": "負值代表法人買回還券",
+                    "light": light(pr_sbl, True),
+                    "pr": round(100 - pr_sbl, 1),
+                    "meaning": "外資與機構借股票放空的庫存增減張數（以張數計算可排除股價漲跌造成的市值失真，且無強制回補日限制）。",
+                    "guide": "負值（亮綠燈）代表外資花錢買回股票還券，是波段止跌轉強的重要訊號；正值大增代表實質空方賣壓加重。",
+                    "series": [x.get("sbl_change_k", 0) for x in chart_hist]
+                }
             ]},
-            {"name": "二、信用與槓桿", "weight": "25%", "items": [
-                {"label": "大盤融資維持率", "value": f"{latest.get('margin_maint', 165):.1f}%", "delta": latest.get("maint_source", "145%恐慌 / 180%過熱"), "light": "yellow" if latest.get("margin_maint", 165) > 178 else ("red" if latest.get("margin_maint", 165) < 148 else "green"), "pr": pr_maint, "desc": "衡量全市場融資帳戶安全墊，過低易引發多殺多斷頭，過高代表槓桿偏熱。", "series": [x.get("margin_maint", 165) for x in chart_hist]},
-                {"label": "融資餘額20日增速", "value": f"{latest.get('margin_chg_20d', 0):+.1f}%", "delta": f"近1日 {latest.get('margin_chg_1d', 0):+.1f} 億", "light": light(pr_mchg, True), "pr": pr_mchg, "desc": "觀察散戶融資追價速度，急增代表短線浮額擴大。", "series": [x.get("margin_chg_20d", 0) for x in chart_hist]}
+            {"name": "二、信用與槓桿", "weight": "20%", "items": [
+                {
+                    "label": "大盤融資維持率",
+                    "value": f"{latest.get('margin_maint', 165):.1f}%",
+                    "delta": latest.get("maint_source", "145%恐慌 / 180%過熱"),
+                    "light": "yellow" if latest.get("margin_maint", 165) > 178 else ("red" if latest.get("margin_maint", 165) < 148 else "green"),
+                    "pr": pr_maint,
+                    "meaning": "全市場融資買進股票總市值除以融資總金額，衡量散戶槓桿帳戶的整體安全墊厚度。",
+                    "guide": "155%~178% 為健康安全區；衝破 180% 代表槓桿過熱易震盪；跌破 145% 代表大批融資戶面臨追繳斷頭，殺盤劇烈但也接近恐慌落底。",
+                    "series": [x.get("margin_maint", 165) for x in chart_hist]
+                },
+                {
+                    "label": "融資餘額20日增速",
+                    "value": f"{latest.get('margin_chg_20d', 0):+.1f}%",
+                    "delta": f"近1日 {latest.get('margin_chg_1d', 0):+.1f} 億",
+                    "light": light(pr_mchg, True),
+                    "pr": pr_mchg,
+                    "meaning": "近 20 個交易日大盤融資餘額的增減百分比，用來觀察散戶進場追價或攤平接刀的速度。",
+                    "guide": "指數漲但融資增速緩慢（價漲資減）籌碼最乾淨；若指數跌但融資增速衝高，代表散戶逆勢接刀、上方套牢賣壓沉重。",
+                    "series": [x.get("margin_chg_20d", 0) for x in chart_hist]
+                }
             ]},
-            {"name": "三、期貨籌碼", "weight": "25%", "items": [
-                {"label": "小台+微台散戶多空比", "value": f"{latest.get('retail_ratio', 0):+.1f}%", "delta": f"小台 {latest.get('mtx_retail_ratio', 0):+.1f}% / 微台 {latest.get('tmf_retail_ratio', 0):+.1f}%", "light": light(pr_ret, True), "pr": round(100 - pr_ret, 1), "desc": "合併小台(1/4)與微台(1/20)約當口數的反指標，散戶越偏空對多方越有利。", "series": [x.get("retail_ratio", 0) for x in chart_hist]},
-                {"label": "外資大台淨未平倉", "value": f"{int(latest.get('foreign_fut_oi', 0)):+,} 口", "delta": f"近 {sdays} 日水位 PR {int(pr_ffut)}", "light": light(pr_ffut), "pr": pr_ffut, "desc": "以近真實歷史百分位判斷外資避險空單是否減輕。", "series": [x.get("foreign_fut_oi", 0) for x in chart_hist]},
-                {"label": "十大特定法人期貨淨額", "value": f"{int(latest.get('top10_spec_oi', 0)):+,} 口", "delta": f"近 {sdays} 日水位 PR {int(pr_top10)}", "light": light(pr_top10), "pr": pr_top10, "desc": "排除一般大戶後的主力機構淨部位，反映大資金中線方向。", "series": [x.get("top10_spec_oi", 0) for x in chart_hist]}
+            {"name": "三、期貨籌碼", "weight": "35%", "items": [
+                {
+                    "label": "小台+微台散戶多空比",
+                    "value": f"{latest.get('retail_ratio', 0):+.1f}%",
+                    "delta": f"小台 {latest.get('mtx_retail_ratio', 0):+.1f}% / 微台 {latest.get('tmf_retail_ratio', 0):+.1f}%",
+                    "light": light(pr_ret, True),
+                    "pr": round(100 - pr_ret, 1),
+                    "meaning": "將小台（1/4大台）與微台（1/20大台）的散戶未平倉折算合併，衡量散戶在期貨市場偏多或偏空的極端程度（核心反指標）。",
+                    "guide": "負值越大（散戶大舉放空，亮綠燈）越容易成為軋空燃料；正值過高（散戶大舉作多，亮紅燈）則慎防下殺洗盤。",
+                    "series": [x.get("retail_ratio", 0) for x in chart_hist]
+                },
+                {
+                    "label": "外資大台淨未平倉",
+                    "value": f"{int(latest.get('foreign_fut_oi', 0)):+,} 口",
+                    "delta": f"近 {sdays} 日水位 PR {int(pr_ffut)}",
+                    "light": light(pr_ffut),
+                    "pr": pr_ffut,
+                    "meaning": "外資在臺股期貨（TX）留倉的淨多空口數。因外資常態持現貨需期貨避險，重點看近 60 日歷史相對水位（PR 值）。",
+                    "guide": "PR 值升高代表外資避險空單持續回補減輕、對後市轉趨樂觀；PR 值驟降代表外資急忙加空鎖利，波段修正風險升高。",
+                    "series": [x.get("foreign_fut_oi", 0) for x in chart_hist]
+                },
+                {
+                    "label": "十大特定法人期貨淨額",
+                    "value": f"{int(latest.get('top10_spec_oi', 0)):+,} 口",
+                    "delta": f"近 {sdays} 日水位 PR {int(pr_top10)}",
+                    "light": light(pr_top10),
+                    "pr": pr_top10,
+                    "meaning": "台指期前十大交易人中，排除自然人主力後的純機構法人（外資、投信、自營、壽險）全月份淨未平倉口數。",
+                    "guide": "代表純機構主力的中線方向共識。淨多單擴大或空單明顯收斂時，代表大資金偏多定錨。",
+                    "series": [x.get("top10_spec_oi", 0) for x in chart_hist]
+                }
             ]},
-            {"name": "四、選擇權籌碼", "weight": "25%", "items": [
-                {"label": "選擇權未平倉 P/C 比", "value": f"{latest.get('pc_oi_ratio', 105):.1f}%", "delta": "大於 110% 支撐偏強", "light": light(pr_pcr), "pr": pr_pcr, "desc": "賣權未平倉相對買權的比例，代表莊家在下方建立支撐防線的力道。", "series": [x.get("pc_oi_ratio", 105) for x in chart_hist]},
-                {"label": "外資+自營選擇權淨金額", "value": f"{latest.get('inst_opt_val', 0):+.2f} 億", "delta": "排除價外樂透單干擾", "light": light(pr_optv), "pr": pr_optv, "desc": "直接加總買權與賣權淨契約金額，精準看穿法人真實偏多或偏空押注。", "series": [x.get("inst_opt_val", 0) for x in chart_hist]}
+            {"name": "四、選擇權籌碼", "weight": "30%", "items": [
+                {
+                    "label": "選擇權未平倉 P/C 比",
+                    "value": f"{latest.get('pc_oi_ratio', 105):.1f}%",
+                    "delta": "大於 110% 支撐偏強",
+                    "light": light(pr_pcr),
+                    "pr": pr_pcr,
+                    "meaning": "臺指選擇權全市場「賣權未平倉量 ÷ 買權未平倉量」的百分比。因莊家多以賣方收租為主，Put 越多代表下方支撐防線越厚。",
+                    "guide": "大於 110%~120% 代表下檔支撐強勁、盤勢偏多；跌破 90%~100% 代表下檔防線鬆動、上方壓力轉重。",
+                    "series": [x.get("pc_oi_ratio", 105) for x in chart_hist]
+                },
+                {
+                    "label": "外資+自營選擇權淨金額",
+                    "value": f"{latest.get('inst_opt_val', 0):+.2f} 億",
+                    "delta": "排除價外樂透單干擾",
+                    "light": light(pr_optv),
+                    "pr": pr_optv,
+                    "meaning": "外資與自營商留倉的「買權淨契約金額 − 賣權淨契約金額」。直接看金額可過濾掉深度價外便宜樂透單的口數灌水干擾。",
+                    "guide": "正值擴大代表法人用真金白銀重壓買權看漲（或封殺跌勢）；急轉負值代表法人重金買進賣權避險或看跌。",
+                    "series": [x.get("inst_opt_val", 0) for x in chart_hist]
+                }
             ]}
         ]
     }
