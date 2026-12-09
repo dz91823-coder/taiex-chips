@@ -1,26 +1,5 @@
 [
   {
-    "spot_today": 230.1,
-    "sbl_change_k": 0.0,
-    "margin_bal": 5871668.1,
-    "margin_chg_1d": 8998.3,
-    "retail_ratio": 7.4,
-    "mtx_retail_ratio": 4.2,
-    "tmf_retail_ratio": 14.3,
-    "tmf_net_retail": 12402.0,
-    "tmf_tot_oi": 86874.0,
-    "foreign_fut_oi": -81066.0,
-    "top10_spec_oi": -5169.0,
-    "pc_oi_ratio": 100.7,
-    "inst_opt_val": -0.69,
-    "date": "2026-09-09",
-    "taiex": 47183.36,
-    "margin_maint": 199.0,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": 230.1,
-    "margin_chg_20d": 0.0
-  },
-  {
     "spot_today": -349.8,
     "sbl_change_k": 0.0,
     "margin_bal": 5918976.9,
@@ -36,10 +15,10 @@
     "inst_opt_val": -1.5,
     "date": "2026-09-10",
     "taiex": 46940.49,
-    "margin_maint": 198.0,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -119.7,
-    "margin_chg_20d": 0.8
+    "margin_maint": 195.14,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -349.8,
+    "margin_chg_20d": 0.0
   },
   {
     "spot_today": -810.6,
@@ -57,10 +36,10 @@
     "inst_opt_val": -1.3,
     "date": "2026-09-11",
     "taiex": 46184.85,
-    "margin_maint": 194.8,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -930.3,
-    "margin_chg_20d": 0.1
+    "margin_maint": 192.0,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -1160.4,
+    "margin_chg_20d": -0.7
   },
   {
     "spot_today": -332.7,
@@ -78,10 +57,10 @@
     "inst_opt_val": -0.93,
     "date": "2026-09-14",
     "taiex": 45862.52,
-    "margin_maint": 193.4,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1263.0,
-    "margin_chg_20d": -0.6
+    "margin_maint": 190.66,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -1493.1,
+    "margin_chg_20d": -1.4
   },
   {
     "spot_today": -646.9,
@@ -99,10 +78,10 @@
     "inst_opt_val": -0.93,
     "date": "2026-09-15",
     "taiex": 45511.49,
-    "margin_maint": 191.9,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1909.9,
-    "margin_chg_20d": -0.8
+    "margin_maint": 189.2,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -2140.0,
+    "margin_chg_20d": -1.6
   },
   {
     "spot_today": -73.3,
@@ -120,10 +99,10 @@
     "inst_opt_val": 1.46,
     "date": "2026-09-16",
     "taiex": 45848.9,
-    "margin_maint": 193.3,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 190.6,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -2213.3,
-    "margin_chg_20d": -0.2
+    "margin_chg_20d": -1.0
   },
   {
     "spot_today": 238.9,
@@ -141,10 +120,10 @@
     "inst_opt_val": 0.78,
     "date": "2026-09-17",
     "taiex": 46288.0,
-    "margin_maint": 195.2,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 192.43,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1624.6,
-    "margin_chg_20d": 0.4
+    "margin_chg_20d": -0.4
   },
   {
     "spot_today": 951.5,
@@ -162,10 +141,10 @@
     "inst_opt_val": 0.92,
     "date": "2026-09-18",
     "taiex": 47180.75,
-    "margin_maint": 199.0,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 196.14,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 137.5,
-    "margin_chg_20d": 1.2
+    "margin_chg_20d": 0.4
   },
   {
     "spot_today": 250.7,
@@ -183,10 +162,10 @@
     "inst_opt_val": 1.93,
     "date": "2026-09-21",
     "taiex": 47718.84,
-    "margin_maint": 201.3,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 198.38,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 720.9,
-    "margin_chg_20d": 2.7
+    "margin_chg_20d": 1.9
   },
   {
     "spot_today": 449.5,
@@ -204,10 +183,10 @@
     "inst_opt_val": 2.04,
     "date": "2026-09-22",
     "taiex": 47800.17,
-    "margin_maint": 201.6,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 198.72,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 1817.3,
-    "margin_chg_20d": 3.0
+    "margin_chg_20d": 2.2
   },
   {
     "spot_today": 325.5,
@@ -225,10 +204,10 @@
     "inst_opt_val": 0.53,
     "date": "2026-09-23",
     "taiex": 48157.29,
-    "margin_maint": 203.1,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 200.2,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 2216.1,
-    "margin_chg_20d": 3.3
+    "margin_chg_20d": 2.4
   },
   {
     "spot_today": -457.9,
@@ -246,10 +225,10 @@
     "inst_opt_val": -0.07,
     "date": "2026-09-24",
     "taiex": 48024.6,
-    "margin_maint": 202.5,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 199.65,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 1519.3,
-    "margin_chg_20d": 4.8
+    "margin_chg_20d": 3.9
   },
   {
     "spot_today": -620.0,
@@ -267,10 +246,10 @@
     "inst_opt_val": -2.14,
     "date": "2026-09-29",
     "taiex": 47631.96,
-    "margin_maint": 200.8,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 198.02,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -52.2,
-    "margin_chg_20d": 5.4
+    "margin_chg_20d": 4.5
   },
   {
     "spot_today": 391.5,
@@ -288,10 +267,10 @@
     "inst_opt_val": -1.73,
     "date": "2026-09-30",
     "taiex": 47940.13,
-    "margin_maint": 202.1,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 199.3,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 88.6,
-    "margin_chg_20d": 6.0
+    "margin_chg_20d": 5.1
   },
   {
     "spot_today": 278.0,
@@ -309,10 +288,10 @@
     "inst_opt_val": -0.33,
     "date": "2026-10-01",
     "taiex": 48353.49,
-    "margin_maint": 203.8,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 201.02,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -82.9,
-    "margin_chg_20d": 7.3
+    "margin_chg_20d": 6.4
   },
   {
     "spot_today": 83.9,
@@ -330,10 +309,10 @@
     "inst_opt_val": -1.23,
     "date": "2026-10-02",
     "taiex": 48475.74,
-    "margin_maint": 204.3,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 201.53,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -324.5,
-    "margin_chg_20d": 8.2
+    "margin_chg_20d": 7.3
   },
   {
     "spot_today": 666.0,
@@ -351,10 +330,10 @@
     "inst_opt_val": 2.71,
     "date": "2026-10-05",
     "taiex": 49712.04,
-    "margin_maint": 209.5,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 206.67,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 799.4,
-    "margin_chg_20d": 7.9
+    "margin_chg_20d": 7.0
   },
   {
     "spot_today": -209.2,
@@ -372,10 +351,10 @@
     "inst_opt_val": 2.44,
     "date": "2026-10-06",
     "taiex": 49822.55,
-    "margin_maint": 210.0,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 207.13,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 1210.2,
-    "margin_chg_20d": 8.6
+    "margin_chg_20d": 7.7
   },
   {
     "spot_today": -163.7,
@@ -393,10 +372,10 @@
     "inst_opt_val": -0.07,
     "date": "2026-10-07",
     "taiex": 49806.37,
-    "margin_maint": 210.0,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 207.06,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 655.0,
-    "margin_chg_20d": 9.0
+    "margin_chg_20d": 8.1
   },
   {
     "spot_today": -728.4,
@@ -414,10 +393,10 @@
     "inst_opt_val": -1.26,
     "date": "2026-10-08",
     "taiex": 49313.44,
-    "margin_maint": 210.0,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 205.01,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -351.4,
-    "margin_chg_20d": 10.1
+    "margin_chg_20d": 9.2
   },
   {
     "spot_today": -450.6,
@@ -435,10 +414,10 @@
     "inst_opt_val": -1.22,
     "date": "2026-10-12",
     "taiex": 49301.96,
-    "margin_maint": 210.0,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 204.96,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -885.9,
-    "margin_chg_20d": 11.3
+    "margin_chg_20d": 10.4
   },
   {
     "spot_today": -1406.7,
@@ -456,8 +435,8 @@
     "inst_opt_val": -2.28,
     "date": "2026-10-13",
     "taiex": 48341.31,
-    "margin_maint": 206.7,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 200.97,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -2958.6,
     "margin_chg_20d": 9.0
   },
@@ -477,8 +456,8 @@
     "inst_opt_val": -3.52,
     "date": "2026-10-14",
     "taiex": 48625.83,
-    "margin_maint": 207.9,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 202.15,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -2789.5,
     "margin_chg_20d": 10.8
   },
@@ -498,8 +477,8 @@
     "inst_opt_val": -2.16,
     "date": "2026-10-15",
     "taiex": 46969.87,
-    "margin_maint": 200.8,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 195.27,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -5358.5,
     "margin_chg_20d": 10.7
   },
@@ -519,8 +498,8 @@
     "inst_opt_val": 1.07,
     "date": "2026-10-16",
     "taiex": 47111.26,
-    "margin_maint": 201.4,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 195.86,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -4981.1,
     "margin_chg_20d": 10.9
   },
@@ -540,8 +519,8 @@
     "inst_opt_val": 0.79,
     "date": "2026-10-19",
     "taiex": 46822.08,
-    "margin_maint": 200.2,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 194.66,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -5056.5,
     "margin_chg_20d": 9.3
   },
@@ -561,8 +540,8 @@
     "inst_opt_val": 0.69,
     "date": "2026-10-20",
     "taiex": 46292.93,
-    "margin_maint": 197.9,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 192.46,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -4257.6,
     "margin_chg_20d": 8.3
   },
@@ -582,8 +561,8 @@
     "inst_opt_val": 4.48,
     "date": "2026-10-21",
     "taiex": 46887.77,
-    "margin_maint": 200.4,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 194.93,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -4067.1,
     "margin_chg_20d": 8.5
   },
@@ -603,8 +582,8 @@
     "inst_opt_val": 0.44,
     "date": "2026-10-22",
     "taiex": 46041.43,
-    "margin_maint": 196.8,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 191.41,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -2055.3,
     "margin_chg_20d": 5.1
   },
@@ -624,8 +603,8 @@
     "inst_opt_val": -1.64,
     "date": "2026-10-27",
     "taiex": 46096.23,
-    "margin_maint": 197.0,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 191.64,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1548.6,
     "margin_chg_20d": 3.1
   },
@@ -645,8 +624,8 @@
     "inst_opt_val": 5.91,
     "date": "2026-10-28",
     "taiex": 47035.58,
-    "margin_maint": 201.0,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 195.55,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -719.8,
     "margin_chg_20d": 4.3
   },
@@ -666,8 +645,8 @@
     "inst_opt_val": 1.59,
     "date": "2026-10-29",
     "taiex": 46368.33,
-    "margin_maint": 198.1,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 192.78,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -729.7,
     "margin_chg_20d": 3.1
   },
@@ -687,8 +666,8 @@
     "inst_opt_val": -0.48,
     "date": "2026-10-30",
     "taiex": 45211.83,
-    "margin_maint": 193.2,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 187.97,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1768.6,
     "margin_chg_20d": 0.8
   },
@@ -708,8 +687,8 @@
     "inst_opt_val": 1.39,
     "date": "2026-11-02",
     "taiex": 44920.14,
-    "margin_maint": 192.0,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 186.76,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1444.7,
     "margin_chg_20d": 0.1
   },
@@ -729,16 +708,16 @@
     "inst_opt_val": -5.42,
     "date": "2026-11-03",
     "taiex": 43307.54,
-    "margin_maint": 185.1,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 180.06,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -2488.9,
     "margin_chg_20d": -4.8
   },
   {
-    "spot_today": -300.3,
+    "spot_today": -1226.4,
     "sbl_change_k": 327736.0,
-    "margin_bal": 5969.5,
-    "margin_chg_1d": -28.3,
+    "margin_bal": 5969458.7,
+    "margin_chg_1d": -28286.0,
     "retail_ratio": 33.9,
     "mtx_retail_ratio": 23.0,
     "tmf_retail_ratio": 53.0,
@@ -750,16 +729,16 @@
     "inst_opt_val": 8.79,
     "date": "2026-11-04",
     "taiex": 42948.91,
-    "margin_maint": 183.6,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -3092.0,
-    "margin_chg_20d": -99.9
+    "margin_maint": 178.57,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -4018.1,
+    "margin_chg_20d": -6.0
   },
   {
-    "spot_today": -300.3,
+    "spot_today": -798.7,
     "sbl_change_k": 305906.0,
-    "margin_bal": 5764.1,
-    "margin_chg_1d": -205.4,
+    "margin_bal": 5764090.4,
+    "margin_chg_1d": -205368.3,
     "retail_ratio": 41.1,
     "mtx_retail_ratio": 32.1,
     "tmf_retail_ratio": 55.5,
@@ -771,16 +750,16 @@
     "inst_opt_val": 0.11,
     "date": "2026-11-05",
     "taiex": 41574.72,
-    "margin_maint": 177.7,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -2774.6,
-    "margin_chg_20d": -99.9
+    "margin_maint": 172.86,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -4199.1,
+    "margin_chg_20d": -9.0
   },
   {
-    "spot_today": -300.3,
+    "spot_today": -645.0,
     "sbl_change_k": 358193.0,
-    "margin_bal": 5340.5,
-    "margin_chg_1d": -423.6,
+    "margin_bal": 5340526.3,
+    "margin_chg_1d": -423564.1,
     "retail_ratio": 28.3,
     "mtx_retail_ratio": 17.5,
     "tmf_retail_ratio": 47.1,
@@ -792,16 +771,16 @@
     "inst_opt_val": 1.05,
     "date": "2026-11-06",
     "taiex": 39701.64,
-    "margin_maint": 169.7,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -2186.4,
-    "margin_chg_20d": -99.9
+    "margin_maint": 165.07,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -3955.6,
+    "margin_chg_20d": -16.2
   },
   {
-    "spot_today": -300.3,
+    "spot_today": -587.4,
     "sbl_change_k": 143486.0,
-    "margin_bal": 5399.2,
-    "margin_chg_1d": 58.6,
+    "margin_bal": 5399157.4,
+    "margin_chg_1d": 58631.1,
     "retail_ratio": 20.7,
     "mtx_retail_ratio": 19.0,
     "tmf_retail_ratio": 23.8,
@@ -813,16 +792,16 @@
     "inst_opt_val": 16.88,
     "date": "2026-11-09",
     "taiex": 41661.7,
-    "margin_maint": 178.1,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -2089.7,
-    "margin_chg_20d": -99.9
+    "margin_maint": 173.22,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -4146.0,
+    "margin_chg_20d": -15.6
   },
   {
-    "spot_today": -300.3,
+    "spot_today": 57.7,
     "sbl_change_k": 40541.0,
-    "margin_bal": 5366.8,
-    "margin_chg_1d": -32.4,
+    "margin_bal": 5366787.3,
+    "margin_chg_1d": -32370.1,
     "retail_ratio": 15.9,
     "mtx_retail_ratio": 16.0,
     "tmf_retail_ratio": 15.6,
@@ -834,16 +813,16 @@
     "inst_opt_val": 29.52,
     "date": "2026-11-10",
     "taiex": 42711.92,
-    "margin_maint": 182.6,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1501.5,
-    "margin_chg_20d": -99.9
+    "margin_maint": 177.59,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -3199.8,
+    "margin_chg_20d": -17.0
   },
   {
-    "spot_today": -300.3,
+    "spot_today": 178.2,
     "sbl_change_k": 10538.0,
-    "margin_bal": 5411.6,
-    "margin_chg_1d": 44.8,
+    "margin_bal": 5411580.9,
+    "margin_chg_1d": 44793.6,
     "retail_ratio": 3.6,
     "mtx_retail_ratio": 9.4,
     "tmf_retail_ratio": -7.0,
@@ -855,16 +834,16 @@
     "inst_opt_val": 12.94,
     "date": "2026-11-11",
     "taiex": 44257.15,
-    "margin_maint": 189.2,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1501.5,
-    "margin_chg_20d": -99.9
+    "margin_maint": 184.02,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -1795.2,
+    "margin_chg_20d": -17.2
   },
   {
-    "spot_today": -300.3,
+    "spot_today": 118.8,
     "sbl_change_k": 14006.0,
-    "margin_bal": 5334.7,
-    "margin_chg_1d": -76.8,
+    "margin_bal": 5334746.3,
+    "margin_chg_1d": -76834.6,
     "retail_ratio": 9.9,
     "mtx_retail_ratio": 12.8,
     "tmf_retail_ratio": 4.6,
@@ -876,16 +855,16 @@
     "inst_opt_val": 9.63,
     "date": "2026-11-12",
     "taiex": 43091.87,
-    "margin_maint": 184.2,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1501.5,
-    "margin_chg_20d": -99.9
+    "margin_maint": 179.17,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -877.7,
+    "margin_chg_20d": -17.3
   },
   {
-    "spot_today": -300.3,
+    "spot_today": 383.8,
     "sbl_change_k": -27354.0,
-    "margin_bal": 5366.0,
-    "margin_chg_1d": 31.2,
+    "margin_bal": 5365989.4,
+    "margin_chg_1d": 31243.1,
     "retail_ratio": 6.0,
     "mtx_retail_ratio": 10.7,
     "tmf_retail_ratio": -2.6,
@@ -897,16 +876,16 @@
     "inst_opt_val": 8.1,
     "date": "2026-11-13",
     "taiex": 43675.12,
-    "margin_maint": 186.7,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1501.5,
-    "margin_chg_20d": -99.9
+    "margin_maint": 181.6,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": 151.1,
+    "margin_chg_20d": -17.6
   },
   {
-    "spot_today": -300.3,
+    "spot_today": -884.9,
     "sbl_change_k": 9493.0,
-    "margin_bal": 5245.0,
-    "margin_chg_1d": -121.0,
+    "margin_bal": 5244979.9,
+    "margin_chg_1d": -121009.5,
     "retail_ratio": 21.9,
     "mtx_retail_ratio": 14.8,
     "tmf_retail_ratio": 33.9,
@@ -918,10 +897,10 @@
     "inst_opt_val": -3.35,
     "date": "2026-11-16",
     "taiex": 41040.08,
-    "margin_maint": 175.4,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1501.5,
-    "margin_chg_20d": -99.9
+    "margin_maint": 170.64,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -146.4,
+    "margin_chg_20d": -18.9
   },
   {
     "spot_today": -419.1,
@@ -939,9 +918,9 @@
     "inst_opt_val": 4.97,
     "date": "2026-11-17",
     "taiex": 40092.11,
-    "margin_maint": 171.3,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1620.3,
+    "margin_maint": 166.7,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -623.2,
     "margin_chg_20d": -21.2
   },
   {
@@ -960,9 +939,9 @@
     "inst_opt_val": 14.17,
     "date": "2026-11-18",
     "taiex": 40194.91,
-    "margin_maint": 171.7,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1919.5,
+    "margin_maint": 167.13,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -1400.9,
     "margin_chg_20d": -20.7
   },
   {
@@ -981,9 +960,9 @@
     "inst_opt_val": 1.88,
     "date": "2026-11-19",
     "taiex": 38426.89,
-    "margin_maint": 164.1,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1818.4,
+    "margin_maint": 159.78,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -1718.9,
     "margin_chg_20d": -24.1
   },
   {
@@ -1002,9 +981,9 @@
     "inst_opt_val": 10.79,
     "date": "2026-11-20",
     "taiex": 36033.29,
-    "margin_maint": 153.9,
-    "maint_source": "指數與融資動態推估",
-    "inst_spot_5d": -1686.7,
+    "margin_maint": 149.83,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -2271.3,
     "margin_chg_20d": -32.5
   },
   {
@@ -1023,8 +1002,8 @@
     "inst_opt_val": 14.38,
     "date": "2026-11-23",
     "taiex": 36811.89,
-    "margin_maint": 157.2,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 153.07,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1717.4,
     "margin_chg_20d": -31.6
   },
@@ -1044,8 +1023,8 @@
     "inst_opt_val": 42.95,
     "date": "2026-11-24",
     "taiex": 40122.35,
-    "margin_maint": 171.3,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 166.83,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1704.6,
     "margin_chg_20d": -27.3
   },
@@ -1065,8 +1044,8 @@
     "inst_opt_val": 15.08,
     "date": "2026-11-25",
     "taiex": 38195.43,
-    "margin_maint": 163.1,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 158.82,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1791.3,
     "margin_chg_20d": -31.3
   },
@@ -1086,8 +1065,8 @@
     "inst_opt_val": 21.8,
     "date": "2026-11-26",
     "taiex": 39151.81,
-    "margin_maint": 167.2,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 162.8,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1871.8,
     "margin_chg_20d": -31.5
   },
@@ -1107,8 +1086,8 @@
     "inst_opt_val": 14.23,
     "date": "2026-11-27",
     "taiex": 39308.08,
-    "margin_maint": 167.9,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 163.45,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1914.3,
     "margin_chg_20d": -31.0
   },
@@ -1128,8 +1107,8 @@
     "inst_opt_val": 32.52,
     "date": "2026-11-30",
     "taiex": 41119.55,
-    "margin_maint": 175.6,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 170.98,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1116.4,
     "margin_chg_20d": -30.8
   },
@@ -1149,8 +1128,8 @@
     "inst_opt_val": 35.09,
     "date": "2026-12-01",
     "taiex": 41540.04,
-    "margin_maint": 177.4,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 172.73,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -446.7,
     "margin_chg_20d": -27.6
   },
@@ -1170,10 +1149,10 @@
     "inst_opt_val": 13.66,
     "date": "2026-12-02",
     "taiex": 41252.01,
-    "margin_maint": 176.2,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 171.53,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 286.0,
-    "margin_chg_20d": 72633.0
+    "margin_chg_20d": -27.3
   },
   {
     "spot_today": 436.1,
@@ -1191,10 +1170,10 @@
     "inst_opt_val": 20.2,
     "date": "2026-12-03",
     "taiex": 42043.09,
-    "margin_maint": 179.6,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 174.82,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 1001.8,
-    "margin_chg_20d": 75868.8
+    "margin_chg_20d": -24.0
   },
   {
     "spot_today": -338.1,
@@ -1212,10 +1191,10 @@
     "inst_opt_val": 6.53,
     "date": "2026-12-04",
     "taiex": 40963.46,
-    "margin_maint": 175.0,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 170.33,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 874.8,
-    "margin_chg_20d": 81724.0
+    "margin_chg_20d": -18.2
   },
   {
     "spot_today": -174.3,
@@ -1233,16 +1212,16 @@
     "inst_opt_val": 1.86,
     "date": "2026-12-07",
     "taiex": 38886.28,
-    "margin_maint": 166.1,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 161.69,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": 233.6,
-    "margin_chg_20d": 79104.4
+    "margin_chg_20d": -20.8
   },
   {
     "spot_today": -300.3,
     "sbl_change_k": -147174.0,
-    "margin_bal": 4290.9,
-    "margin_chg_1d": 14.5,
+    "margin_bal": 4290948.1,
+    "margin_chg_1d": 14542.8,
     "retail_ratio": 2.8,
     "mtx_retail_ratio": -12.2,
     "tmf_retail_ratio": 32.2,
@@ -1254,9 +1233,30 @@
     "inst_opt_val": 4.37,
     "date": "2026-12-08",
     "taiex": 38976.81,
-    "margin_maint": 166.5,
-    "maint_source": "指數與融資動態推估",
+    "margin_maint": 162.07,
+    "maint_source": "上市個股加權精算",
     "inst_spot_5d": -330.1,
     "margin_chg_20d": -20.0
+  },
+  {
+    "spot_today": -335.8,
+    "sbl_change_k": -46926.0,
+    "margin_bal": 4292.0,
+    "margin_chg_1d": 1.1,
+    "retail_ratio": 1.3,
+    "mtx_retail_ratio": -16.0,
+    "tmf_retail_ratio": 34.4,
+    "tmf_net_retail": 31521.0,
+    "tmf_tot_oi": 91614.0,
+    "foreign_fut_oi": -97463.0,
+    "top10_spec_oi": -1.0,
+    "pc_oi_ratio": 53.2,
+    "inst_opt_val": 9.53,
+    "date": "2026-12-09",
+    "taiex": 38633.29,
+    "margin_maint": 160.64,
+    "maint_source": "上市個股加權精算",
+    "inst_spot_5d": -712.4,
+    "margin_chg_20d": -99.9
   }
 ]
