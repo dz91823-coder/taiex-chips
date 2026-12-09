@@ -11,36 +11,37 @@ from datetime import datetime, timedelta, timezone
 TZ_TW = timezone(timedelta(hours=8))
 SSL_CTX = ssl._create_unverified_context()
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept": "application/json, text/csv, */*",
+    "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
     "Referer": "https://www.twse.com.tw/"
 }
 
 
-def http_get(url, enc="utf-8", timeout=10):
+def http_get(url, enc="utf-8", timeout=12):
     req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, context=SSL_CTX, timeout=timeout) as r:
         return r.read().decode(enc, errors="ignore")
 
 
-def http_post(url, form, enc="cp950", timeout=18):
+def http_post(url, form, enc="cp950", timeout=20):
     data = urllib.parse.urlencode(form).encode("utf-8")
     h = dict(HEADERS)
     h["Content-Type"] = "application/x-www-form-urlencoded"
     h["Referer"] = "https://www.taifex.com.tw/"
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             req = urllib.request.Request(url, data=data, headers=h, method="POST")
             with urllib.request.urlopen(req, context=SSL_CTX, timeout=timeout) as r:
                 return r.read().decode(enc, errors="ignore")
         except Exception:
-            if attempt == 0:
-                time.sleep(1.2)
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
             else:
                 raise
 
 
-def fetch_json(url, timeout=10):
+def fetch_json(url, timeout=12):
     return json.loads(http_get(url, "utf-8", timeout))
 
 
@@ -157,7 +158,7 @@ def get_twse_maint():
     ]
     for u in urls:
         try:
-            v = scan_maint(fetch_json(u, 6))
+            v = scan_maint(fetch_json(u, 8))
             if v is not None:
                 return v, "證交所臺股儀表板實測"
         except Exception:
@@ -237,10 +238,45 @@ def get_twse_daily(ymd=""):
     return out
 
 
-def _fetch_taifex_chunk(start_dt, end_dt, by_d):
+def get_taifex_openapi_oi():
+    omap = {}
+    try:
+        rows = fetch_json("https://openapi.taifex.com.tw/v1/DailyMarketReportFut", timeout=15)
+        if isinstance(rows, list):
+            for r in rows:
+                if not isinstance(r, dict):
+                    continue
+                contract = str(r.get("Contract", "")).strip().upper()
+                if contract not in ("MTX", "TMF"):
+                    continue
+                sess = str(r.get("TradingSession", "")).strip()
+                if sess and sess not in ("一般", "Regular"):
+                    continue
+                cm = ""
+                for k, v in r.items():
+                    if "ContractMonth" in k or "Month" in k:
+                        cm = str(v).strip()
+                        break
+                if not (len(cm) == 6 and cm.isdigit()):
+                    continue
+                d = norm_date(r.get("Date", ""))
+                oi = to_num(r.get("OpenInterest", 0))
+                if d and oi > 0:
+                    rec = omap.setdefault(d, {"mtx_oi": 0.0, "tmf_oi": 0.0})
+                    if contract == "MTX":
+                        rec["mtx_oi"] += oi
+                    elif contract == "TMF":
+                        rec["tmf_oi"] += oi
+    except Exception:
+        pass
+    return omap
+
+
+def _fetch_taifex_chunk(start_dt, end_dt, by_d, openapi_oi=None):
     s_str = start_dt.strftime("%Y/%m/%d")
     e_str = end_dt.strftime("%Y/%m/%d")
     ed = lambda d: by_d.setdefault(d, {})
+    openapi_oi = openapi_oi or {}
 
     try:
         raw = http_post("https://www.taifex.com.tw/cht/3/pcRatioDown", {"queryStartDate": s_str, "queryEndDate": e_str})
@@ -312,6 +348,12 @@ def _fetch_taifex_chunk(start_dt, end_dt, by_d):
         except Exception:
             pass
 
+    for d, vals in openapi_oi.items():
+        if vals.get("mtx_oi", 0) > 0:
+            omap.setdefault(d, {"mtx_oi": 0.0, "tmf_oi": 0.0})["mtx_oi"] = vals["mtx_oi"]
+        if vals.get("tmf_oi", 0) > 0:
+            omap.setdefault(d, {"mtx_oi": 0.0, "tmf_oi": 0.0})["tmf_oi"] = vals["tmf_oi"]
+
     for d, inst in fmap.items():
         mo = omap.get(d, {}).get("mtx_oi", 0.0)
         to = omap.get(d, {}).get("tmf_oi", 0.0)
@@ -376,13 +418,14 @@ def _fetch_taifex_chunk(start_dt, end_dt, by_d):
 
 def get_taifex_bulk(start_dt, end_dt):
     by_d = {}
+    openapi_oi = get_taifex_openapi_oi()
     cur = start_dt
     while cur <= end_dt:
         nxt = min(end_dt, cur + timedelta(days=27))
-        _fetch_taifex_chunk(cur, nxt, by_d)
+        _fetch_taifex_chunk(cur, nxt, by_d, openapi_oi)
         cur = nxt + timedelta(days=1)
         if cur <= end_dt:
-            time.sleep(0.2)
+            time.sleep(0.3)
     return by_d
 
 
@@ -506,12 +549,15 @@ def main():
         latest["maint_source"] = msrc
 
     tf_recent = get_taifex_bulk(now - timedelta(days=10), now + timedelta(days=1))
+    taifex_fresh = False
     if tf_recent:
         hmap = {x["date"]: x for x in history if isinstance(x, dict) and "date" in x}
         for d_k, vals in tf_recent.items():
             if d_k in hmap:
                 hmap[d_k].update(vals)
         ld = max(tf_recent.keys())
+        if "tmf_retail_ratio" in tf_recent[ld] or "foreign_fut_oi" in tf_recent[ld]:
+            taifex_fresh = True
         latest.update(tf_recent[ld])
         if ld > latest["date"]:
             latest["date"] = ld
@@ -632,9 +678,12 @@ def main():
     tmf_ret = to_num(latest.get("tmf_retail_ratio"))
     tmf_net_r = to_num(latest.get("tmf_net_retail"))
     tmf_oi_tot = to_num(latest.get("tmf_tot_oi"))
-    tmf_detail = ""
     if tmf_oi_tot > 0:
         tmf_detail = "（淨 " + fmt_s(tmf_net_r, 0, "口") + " / 總OI " + fmt_p(tmf_oi_tot, 0, "口") + "）"
+    elif not taifex_fresh:
+        tmf_detail = "（期交所連線異常，沿用前值）"
+    else:
+        tmf_detail = ""
 
     alerts = []
     if cur_maint < 145:
