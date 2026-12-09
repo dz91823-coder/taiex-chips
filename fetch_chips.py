@@ -17,23 +17,30 @@ HEADERS = {
 }
 
 
-def http_get(url, enc="utf-8", timeout=8):
+def http_get(url, enc="utf-8", timeout=10):
     req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, context=SSL_CTX, timeout=timeout) as r:
         return r.read().decode(enc, errors="ignore")
 
 
-def http_post(url, form, enc="cp950", timeout=15):
+def http_post(url, form, enc="cp950", timeout=18):
     data = urllib.parse.urlencode(form).encode("utf-8")
     h = dict(HEADERS)
     h["Content-Type"] = "application/x-www-form-urlencoded"
     h["Referer"] = "https://www.taifex.com.tw/"
-    req = urllib.request.Request(url, data=data, headers=h, method="POST")
-    with urllib.request.urlopen(req, context=SSL_CTX, timeout=timeout) as r:
-        return r.read().decode(enc, errors="ignore")
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(url, data=data, headers=h, method="POST")
+            with urllib.request.urlopen(req, context=SSL_CTX, timeout=timeout) as r:
+                return r.read().decode(enc, errors="ignore")
+        except Exception:
+            if attempt == 0:
+                time.sleep(1.2)
+            else:
+                raise
 
 
-def fetch_json(url, timeout=8):
+def fetch_json(url, timeout=10):
     return json.loads(http_get(url, "utf-8", timeout))
 
 
@@ -314,6 +321,8 @@ def _fetch_taifex_chunk(start_dt, end_dt, by_d):
             ed(d)["retail_ratio"] = round((eq_r / eq_t) * 100, 1)
             ed(d)["mtx_retail_ratio"] = round((-inst["mtx"] / mo) * 100, 1)
             ed(d)["tmf_retail_ratio"] = round((-inst["tmf"] / to) * 100, 1)
+            ed(d)["tmf_net_retail"] = round(-inst["tmf"], 0)
+            ed(d)["tmf_tot_oi"] = round(to, 0)
         elif mo > 0:
             ed(d)["retail_ratio"] = round((-inst["mtx"] / mo) * 100, 1)
             ed(d)["mtx_retail_ratio"] = round((-inst["mtx"] / mo) * 100, 1)
@@ -429,11 +438,12 @@ def backfill_60(emap=None):
     carry = {
         "spot_today": 0.0, "sbl_change_k": 0.0, "margin_bal": 3200.0,
         "margin_chg_1d": 0.0, "retail_ratio": 0.0, "mtx_retail_ratio": 0.0,
-        "tmf_retail_ratio": 0.0, "foreign_fut_oi": -25000.0, "top10_spec_oi": 0.0,
+        "tmf_retail_ratio": 0.0, "tmf_net_retail": 0.0, "tmf_tot_oi": 0.0,
+        "foreign_fut_oi": -25000.0, "top10_spec_oi": 0.0,
         "pc_oi_ratio": 105.0, "inst_opt_val": 0.0
     }
     tw_keys = ("spot_today", "sbl_change_k", "margin_bal", "margin_chg_1d")
-    tf_keys = ("retail_ratio", "mtx_retail_ratio", "tmf_retail_ratio", "foreign_fut_oi", "top10_spec_oi", "pc_oi_ratio", "inst_opt_val")
+    tf_keys = ("retail_ratio", "mtx_retail_ratio", "tmf_retail_ratio", "tmf_net_retail", "tmf_tot_oi", "foreign_fut_oi", "top10_spec_oi", "pc_oi_ratio", "inst_opt_val")
 
     recs = []
     for d in days:
@@ -620,6 +630,12 @@ def main():
         }
 
     tmf_ret = to_num(latest.get("tmf_retail_ratio"))
+    tmf_net_r = to_num(latest.get("tmf_net_retail"))
+    tmf_oi_tot = to_num(latest.get("tmf_tot_oi"))
+    tmf_detail = ""
+    if tmf_oi_tot > 0:
+        tmf_detail = "（淨 " + fmt_s(tmf_net_r, 0, "口") + " / 總OI " + fmt_p(tmf_oi_tot, 0, "口") + "）"
+
     alerts = []
     if cur_maint < 145:
         alerts.append("大盤融資維持率降至 " + fmt_p(cur_maint, 1, "%") + "（低於 145% 追繳警戒線）")
@@ -707,7 +723,7 @@ def main():
                     {
                         "label": "小台+微台散戶多空比",
                         "value": fmt_s(ret_s[-1], 1, "%"),
-                        "delta": "小台 " + fmt_s(to_num(latest.get("mtx_retail_ratio")), 1, "%") + " / 微台 " + fmt_s(tmf_ret, 1, "%"),
+                        "delta": "小台 " + fmt_s(to_num(latest.get("mtx_retail_ratio")), 1, "%") + " / 微台 " + fmt_s(tmf_ret, 1, "%") + tmf_detail,
                         "light": light(pr_ret, True),
                         "pr": round(100 - pr_ret, 1),
                         "meaning": "將小台（1/4大台）與微台（1/20大台）的散戶未平倉折算合併，衡量散戶在期貨市場偏多或偏空的極端程度（核心反指標）。",
