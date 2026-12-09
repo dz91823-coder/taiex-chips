@@ -63,7 +63,7 @@ def finmind_fetch(dataset, start_date, end_date, data_id=""):
     url = "https://api.finmindtrade.com/api/v4/data?" + urllib.parse.urlencode(params)
     for attempt in range(2):
         try:
-            res = fetch_json(url, timeout=20)
+            res = fetch_json(url, timeout=22)
             if res.get("status") == 200 and isinstance(res.get("data"), list):
                 return res["data"]
             return []
@@ -216,6 +216,40 @@ def get_latest_taiex():
         except Exception:
             pass
     return "", 0.0
+
+
+def get_twse_finmind_bulk(start_dt, end_dt):
+    by_d = {}
+    s_str = start_dt.strftime("%Y-%m-%d")
+    e_str = end_dt.strftime("%Y-%m-%d")
+
+    inst_rows = finmind_fetch("TaiwanStockTotalInstitutionalInvestors", s_str, e_str)
+    spot_map = {}
+    for r in inst_rows:
+        d = norm_date(r.get("date", ""))
+        nm = str(r.get("name", "")).strip()
+        if d and nm in ("Foreign_Investor", "Foreign_Dealer_Self", "Investment_Trust"):
+            diff = (to_num(r.get("buy")) - to_num(r.get("sell"))) / 1e8
+            spot_map[d] = spot_map.get(d, 0.0) + diff
+    for d, v in spot_map.items():
+        by_d.setdefault(d, {})["spot_today"] = round(v, 1)
+
+    mgn_rows = finmind_fetch("TaiwanStockTotalMarginPurchaseShortSale", s_str, e_str)
+    mgn_map = {}
+    for r in mgn_rows:
+        d = norm_date(r.get("date", ""))
+        nm = str(r.get("name", "")).strip()
+        if d and nm == "MarginPurchaseMoney":
+            cb = to_num(r.get("TodayBalance")) / 1e5
+            if cb > 0:
+                mgn_map[d] = round(cb, 1)
+    sorted_md = sorted(mgn_map.keys())
+    for i, d in enumerate(sorted_md):
+        rec = by_d.setdefault(d, {})
+        rec["margin_bal"] = mgn_map[d]
+        if i > 0:
+            rec["margin_chg_1d"] = round(mgn_map[d] - mgn_map[sorted_md[i - 1]], 1)
+    return by_d
 
 
 def get_twse_daily(ymd=""):
@@ -456,13 +490,15 @@ def backfill_60(emap=None):
     if not days:
         days = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(60, -1, -1)]
 
-    s_dt = datetime.strptime(days[0], "%Y-%m-%d") - timedelta(days=2)
+    s_dt = datetime.strptime(days[0], "%Y-%m-%d") - timedelta(days=3)
     e_dt = datetime.strptime(days[-1], "%Y-%m-%d") + timedelta(days=1)
+
     tf_hist = get_taifex_bulk(s_dt, e_dt)
+    fm_tw_hist = get_twse_finmind_bulk(s_dt, e_dt)
 
     tw_hist, fails = {}, 0
     for d in days[-25:]:
-        if d in emap and to_num(emap[d].get("spot_today")) != 0:
+        if d in emap and to_num(emap[d].get("sbl_change_k")) != 0:
             continue
         if fails >= 3:
             break
@@ -481,8 +517,17 @@ def backfill_60(emap=None):
         ratio = (ci / pi) if pi > 0 else 1.0
         mseries[days[i - 1]] = round(clamp(mseries[days[i]] / ratio, 125.0, 210.0), 1)
 
+    first_mgn = 4200.0
+    for d in days:
+        if "margin_bal" in fm_tw_hist.get(d, {}):
+            first_mgn = fm_tw_hist[d]["margin_bal"]
+            break
+        if "margin_bal" in tw_hist.get(d, {}):
+            first_mgn = tw_hist[d]["margin_bal"]
+            break
+
     carry = {
-        "spot_today": 0.0, "sbl_change_k": 0.0, "margin_bal": 3200.0,
+        "spot_today": 0.0, "sbl_change_k": 0.0, "margin_bal": first_mgn,
         "margin_chg_1d": 0.0, "retail_ratio": 0.0, "mtx_retail_ratio": 0.0,
         "tmf_retail_ratio": 0.0, "tmf_net_retail": 0.0, "tmf_tot_oi": 0.0,
         "foreign_fut_oi": -25000.0, "top10_spec_oi": 0.0,
@@ -494,10 +539,12 @@ def backfill_60(emap=None):
     recs = []
     for d in days:
         for k in tw_keys:
-            if k in emap.get(d, {}) and emap[d][k] is not None:
-                carry[k] = to_num(emap[d][k])
-            elif k in tw_hist.get(d, {}):
+            if k in fm_tw_hist.get(d, {}):
+                carry[k] = fm_tw_hist[d][k]
+            if k in tw_hist.get(d, {}):
                 carry[k] = tw_hist[d][k]
+            elif k == "sbl_change_k" and k in emap.get(d, {}) and emap[d][k] is not None:
+                carry[k] = to_num(emap[d][k])
         for k in tf_keys:
             if k in tf_hist.get(d, {}):
                 carry[k] = tf_hist[d][k]
@@ -531,13 +578,28 @@ def main():
     v_fut = sum(1 for x in history if to_num(x.get("foreign_fut_oi", -25000)) not in (0, -25000))
     v_opt = sum(1 for x in history if abs(to_num(x.get("inst_opt_val"))) > 0.001)
     v_idx = sum(1 for x in history if to_num(x.get("taiex")) > 0)
-    if len(history) < 55 or v_ret < 20 or v_fut < 20 or v_opt < 20 or v_idx < 20:
+    v_tmf_oi = sum(1 for x in history[-15:] if to_num(x.get("tmf_tot_oi")) > 0)
+    v_mgn = sum(1 for x in history[-25:] if abs(to_num(x.get("margin_bal")) - 3200.0) > 1.0)
+
+    if len(history) < 55 or v_ret < 20 or v_fut < 20 or v_opt < 20 or v_idx < 20 or v_tmf_oi < 10 or v_mgn < 20:
         emap = {x["date"]: x for x in history if isinstance(x, dict) and "date" in x}
         history = backfill_60(emap)
 
     now = datetime.now(TZ_TW)
     latest = dict(history[-1])
     latest["date"] = now.strftime("%Y-%m-%d")
+
+    fm_tw_recent = get_twse_finmind_bulk(now - timedelta(days=10), now + timedelta(days=1))
+    if fm_tw_recent:
+        hmap = {x["date"]: x for x in history if isinstance(x, dict) and "date" in x}
+        for d_k, vals in fm_tw_recent.items():
+            if d_k in hmap:
+                hmap[d_k].update(vals)
+        ld_tw = max(fm_tw_recent.keys())
+        latest.update(fm_tw_recent[ld_tw])
+        if ld_tw > latest["date"]:
+            latest["date"] = ld_tw
+
     latest.update(get_twse_daily(""))
 
     tx_date, tx_close = get_latest_taiex()
@@ -570,6 +632,14 @@ def main():
     else:
         history.append(latest)
     history = history[-250:]
+
+    if rm is not None:
+        history[-1]["margin_maint"] = rm
+        for i in range(len(history) - 1, max(0, len(history) - 10), -1):
+            ci = to_num(history[i].get("taiex"))
+            pi = to_num(history[i - 1].get("taiex"))
+            if ci > 0 and pi > 0:
+                history[i - 1]["margin_maint"] = round(clamp(to_num(history[i]["margin_maint"]) / (ci / pi), 125.0, 210.0), 1)
 
     history[-1]["inst_spot_5d"] = round(sum(to_num(x.get("spot_today")) for x in history[-5:]), 1)
     bm = to_num(history[max(0, len(history) - 21)].get("margin_bal"))
