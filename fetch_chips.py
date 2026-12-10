@@ -1,3 +1,4 @@
+import calendar
 import csv
 import io
 import json
@@ -8,7 +9,14 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-TZ_TW = timezone(timedelta(hours=8))
+try:
+    from zoneinfo import ZoneInfo
+    TZ_NY = ZoneInfo("America/New_York")
+    TZ_TW = ZoneInfo("Asia/Taipei")
+except Exception:
+    TZ_NY = timezone(timedelta(hours=-5))
+    TZ_TW = timezone(timedelta(hours=8))
+
 SSL_CTX = ssl._create_unverified_context()
 
 FINMIND_TOKEN = os.environ.get(
@@ -22,6 +30,21 @@ HEADERS = {
     "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
     "Referer": "https://www.twse.com.tw/"
 }
+
+# 臺灣證券交易所市值前30大核心權值股定義
+TOP30_WEIGHTED_CODES = {
+    "2330", "2317", "2454", "2382", "2308", "2881", "2882", "2891", "2412", "3711",
+    "2303", "2886", "2884", "3231", "2357", "2345", "3008", "2885", "2892", "5880",
+    "2880", "1216", "2379", "3034", "2327", "2002", "2207", "2912", "6505", "1301"
+}
+
+# 聯準會 FOMC 利率決議公布日（美東時間第二日 14:00）
+FOMC_ET_DATES = [
+    "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17",
+    "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09",
+    "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09",
+    "2027-07-28", "2027-09-15", "2027-10-27", "2027-12-08"
+]
 
 
 def http_get(url, enc="utf-8", timeout=15):
@@ -77,7 +100,7 @@ def to_num(v):
     if v is None:
         return 0.0
     s = str(v).replace(",", "").replace("%", "").replace("+", "").strip()
-    if s in ("", "-", "--", "N/A", "null", "None"):
+    if s in ("", "-", "--", "N/A", "null", "None", "X"):
         return 0.0
     try:
         return float(s)
@@ -159,7 +182,109 @@ def find_col(headers, must, exc=None):
     return -1
 
 
-def calc_exact_twse_maint(ymd=""):
+def parse_twse_stock_day_all():
+    """單次抓取 STOCK_DAY_ALL，同時產出收盤價對照表與權值/中小型股結構廣度。"""
+    close_map = {}
+    breadth = {}
+    try:
+        sd = fetch_json("https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY_ALL?response=json", timeout=20)
+        sd_date = norm_date(sd.get("date", ""))
+        flds = sd.get("fields", [])
+        ci = find_col(flds, ["證券代號"])
+        pi = find_col(flds, ["收盤價"])
+        di = find_col(flds, ["漲跌價差"])
+        vi = find_col(flds, ["成交金額"])
+        if ci < 0 or pi < 0:
+            return sd_date, close_map, breadth
+
+        adv, dec, unch = 0, 0, 0
+        top30_pcts, rest_pcts = [], []
+        top30_up, top30_down = 0, 0
+        top30_val, total_stock_val = 0.0, 0.0
+        tsmc_pct = 0.0
+
+        for r in sd.get("data", []):
+            if len(r) <= max(ci, pi):
+                continue
+            code = str(r[ci]).strip()
+            close_p = to_num(r[pi])
+            if not code or close_p <= 0:
+                continue
+            close_map[code] = close_p
+
+            # 篩選一般上市普通股（4碼數字且非00開頭ETF）
+            if len(code) == 4 and code.isdigit() and not code.startswith("00"):
+                diff_p = to_num(r[di]) if (di >= 0 and len(r) > di) else 0.0
+                val_ntd = to_num(r[vi]) if (vi >= 0 and len(r) > vi) else 0.0
+                prev_p = close_p - diff_p
+                pct = ((diff_p / prev_p) * 100.0) if prev_p > 0 else 0.0
+
+                if diff_p > 0:
+                    adv += 1
+                elif diff_p < 0:
+                    dec += 1
+                else:
+                    unch += 1
+
+                total_stock_val += val_ntd
+                if code in TOP30_WEIGHTED_CODES:
+                    top30_pcts.append(pct)
+                    top30_val += val_ntd
+                    if diff_p > 0:
+                        top30_up += 1
+                    elif diff_p < 0:
+                        top30_down += 1
+                    if code == "2330":
+                        tsmc_pct = round(pct, 2)
+                else:
+                    rest_pcts.append(pct)
+
+        if adv + dec > 0:
+            breadth = {
+                "date": sd_date,
+                "advancers": adv,
+                "decliners": dec,
+                "unchanged": unch,
+                "top30_avg_pct": round(sum(top30_pcts) / len(top30_pcts), 2) if top30_pcts else 0.0,
+                "top30_up": top30_up,
+                "top30_down": top30_down,
+                "top30_val_share": round((top30_val / total_stock_val) * 100.0, 1) if total_stock_val > 0 else 0.0,
+                "rest_avg_pct": round(sum(rest_pcts) / len(rest_pcts), 2) if rest_pcts else 0.0,
+                "tsmc_pct": tsmc_pct
+            }
+        return sd_date, close_map, breadth
+    except Exception:
+        return "", close_map, breadth
+
+
+def get_tpex_daily():
+    """抓取櫃買指數（OTC）最新收盤與漲跌幅。"""
+    try:
+        rows = fetch_json("https://www.tpex.org.tw/openapi/v1/tpex_index", timeout=15)
+        if isinstance(rows, list) and rows:
+            valid = []
+            for r in rows:
+                d = norm_date(r.get("Date") or r.get("date") or "")
+                c = to_num(r.get("Close") or r.get("close"))
+                chg = to_num(r.get("Change") or r.get("change"))
+                if d and c > 0:
+                    prev = c - chg
+                    pct = round((chg / prev) * 100.0, 2) if prev > 0 else 0.0
+                    valid.append((d, c, pct))
+            if valid:
+                valid.sort(key=lambda x: x[0])
+                return {"date": valid[-1][0], "tpex_close": valid[-1][1], "tpex_pct": valid[-1][2]}
+    except Exception:
+        pass
+
+    # 備援：Yahoo Finance ^TWOII
+    yq = fetch_yahoo_quote("^TWOII")
+    if yq and yq.get("price", 0) > 0:
+        return {"date": yq.get("date_tw", ""), "tpex_close": yq["price"], "tpex_pct": yq["pct"]}
+    return {}
+
+
+def calc_exact_twse_maint(ymd="", preloaded_sd=None):
     q = ("&date=" + ymd) if ymd else ""
     d_iso = norm_date(ymd) if ymd else ""
     margin_total_k = 0.0
@@ -215,23 +340,10 @@ def calc_exact_twse_maint(ymd=""):
         return None, "", ""
 
     close_map = {}
-    if not ymd:
-        try:
-            sd = fetch_json("https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY_ALL?response=json", timeout=18)
-            sd_date = norm_date(sd.get("date", ""))
-            if not d_iso or not sd_date or d_iso == sd_date:
-                flds = sd.get("fields", [])
-                ci = find_col(flds, ["證券代號"])
-                pi = find_col(flds, ["收盤價"])
-                if ci >= 0 and pi >= 0:
-                    for r in sd.get("data", []):
-                        if len(r) > max(ci, pi):
-                            c = str(r[ci]).strip()
-                            p = to_num(r[pi])
-                            if c and p > 0:
-                                close_map[c] = p
-        except Exception:
-            pass
+    if not ymd and preloaded_sd:
+        sd_date, sd_map = preloaded_sd
+        if sd_map and (not d_iso or not sd_date or d_iso == sd_date):
+            close_map = sd_map
 
     if not close_map:
         try:
@@ -274,9 +386,11 @@ def calc_exact_twse_maint(ymd=""):
     return None, "", ""
 
 
-def get_latest_taiex():
+def get_taiex_history_map(months_back=4):
+    """從證交所 FMTQIK 取得加權指數收盤、漲跌點數與成交金額（億元）。"""
     now = datetime.now(TZ_TW)
-    for off in (0, 1):
+    tmap = {}
+    for off in range(months_back, -1, -1):
         y, m = now.year, now.month - off
         while m <= 0:
             m += 12
@@ -285,17 +399,23 @@ def get_latest_taiex():
         url = "https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=" + ym + "&response=json"
         try:
             res = fetch_json(url)
-            valid = [
-                (norm_date(r[0]), to_num(r[4]))
-                for r in res.get("data", [])
-                if norm_date(r[0]) and to_num(r[4]) > 0
-            ]
-            if valid:
-                valid.sort(key=lambda x: x[0])
-                return valid[-1]
+            for r in res.get("data", []):
+                d = norm_date(r[0])
+                idx = to_num(r[4])
+                turn_yi = round(to_num(r[2]) / 1e8, 1)
+                chg_pts = to_num(r[5]) if len(r) > 5 else 0.0
+                if d and idx > 0:
+                    prev_idx = idx - chg_pts
+                    pct = round((chg_pts / prev_idx) * 100.0, 2) if prev_idx > 0 else 0.0
+                    tmap[d] = {
+                        "taiex": idx,
+                        "taiex_chg": chg_pts,
+                        "taiex_pct": pct,
+                        "turnover_yi": turn_yi
+                    }
         except Exception:
             pass
-    return "", 0.0
+    return tmap
 
 
 def get_twse_finmind_bulk(start_dt, end_dt):
@@ -549,25 +669,239 @@ def get_taifex_bulk(start_dt, end_dt):
     return by_d
 
 
-def backfill_65(emap=None):
-    emap = emap or {}
-    now = datetime.now(TZ_TW)
-    tmap = {}
-    for off in range(4, -1, -1):
-        y, m = now.year, now.month - off
+def fetch_yahoo_quote(symbol):
+    """抓取 Yahoo Finance 公開報價並自動轉換為台灣時間戳記（含夏/冬令自動適應）。"""
+    enc_sym = urllib.parse.quote(symbol)
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{enc_sym}?interval=1d&range=5d"
+    try:
+        res = fetch_json(url, timeout=14)
+        result = res.get("chart", {}).get("result", [])
+        if not result:
+            return None
+        meta = result[0].get("meta", {})
+        closes_raw = result[0].get("indicators", {}).get("quote", [{}])[0].get("close", [])
+        ts_raw = result[0].get("timestamp", [])
+
+        valid_pairs = [(t, c) for t, c in zip(ts_raw, closes_raw) if t is not None and c is not None and c > 0]
+        cur_price = to_num(meta.get("regularMarketPrice"))
+        mkt_time = meta.get("regularMarketTime")
+
+        if valid_pairs:
+            if cur_price <= 0:
+                cur_price = float(valid_pairs[-1][1])
+            if not mkt_time:
+                mkt_time = valid_pairs[-1][0]
+            if len(valid_pairs) >= 2 and abs(float(valid_pairs[-1][1]) - cur_price) < 1e-4:
+                prev_price = float(valid_pairs[-2][1])
+            else:
+                prev_price = float(valid_pairs[-1][1]) if abs(float(valid_pairs[-1][1]) - cur_price) >= 1e-4 else to_num(meta.get("chartPreviousClose"))
+        else:
+            prev_price = to_num(meta.get("chartPreviousClose"))
+
+        if cur_price <= 0:
+            return None
+
+        diff = cur_price - prev_price if prev_price > 0 else 0.0
+        pct = (diff / prev_price) * 100.0 if prev_price > 0 else 0.0
+
+        dt_tw = datetime.fromtimestamp(int(mkt_time), tz=timezone.utc).astimezone(TZ_TW) if mkt_time else datetime.now(TZ_TW)
+        return {
+            "price": round(cur_price, 2),
+            "diff": round(diff, 2),
+            "pct": round(pct, 2),
+            "time_tw": dt_tw.strftime("%m/%d %H:%M"),
+            "date_tw": dt_tw.strftime("%Y-%m-%d"),
+            "ts": int(mkt_time or 0)
+        }
+    except Exception:
+        return None
+
+
+def get_intl_market_snapshot(now_tw, tw_trade_date):
+    """抓取費半、台積電ADR、VIX、10年美債殖利率與台幣匯率，並判斷台美時差盤態。"""
+    symbols = {
+        "sox": "^SOX",
+        "tsm": "TSM",
+        "vix": "^VIX",
+        "tnx": "^TNX",
+        "twd": "TWD=X"
+    }
+    quotes = {}
+    for k, sym in symbols.items():
+        q = fetch_yahoo_quote(sym)
+        if q:
+            quotes[k] = q
+        time.sleep(0.12)
+
+    # 判斷是否為晨間美股收盤校準狀態（04:30 ~ 14:30 台灣時間，或美股最新收盤日已超過台股最近交易日）
+    us_date_tw = quotes.get("sox", {}).get("date_tw") or quotes.get("vix", {}).get("date_tw") or ""
+    is_morning_calibrated = (4 <= now_tw.hour < 14) or (us_date_tw > tw_trade_date and now_tw.hour < 14)
+
+    session_mode = "morning_settled" if is_morning_calibrated else "evening_pending"
+    us_ts_label = quotes.get("sox", {}).get("time_tw") or quotes.get("vix", {}).get("time_tw") or "-"
+    session_label = (
+        f"美股已收盤校準（{us_ts_label} 台灣時間定價）"
+        if is_morning_calibrated
+        else f"台股盤後定錨（美股參考前夜 {us_ts_label} 收盤，今晚正規盤尚未收盤）"
+    )
+
+    # 突發性國際震盪檢測（客觀價格波動條件）
+    shocks = []
+    sox_pct = quotes.get("sox", {}).get("pct", 0.0)
+    tsm_pct = quotes.get("tsm", {}).get("pct", 0.0)
+    vix_p = quotes.get("vix", {}).get("price", 0.0)
+    vix_pct = quotes.get("vix", {}).get("pct", 0.0)
+    tnx_diff = quotes.get("tnx", {}).get("diff", 0.0)
+    twd_diff = quotes.get("twd", {}).get("diff", 0.0)
+
+    if abs(sox_pct) >= 3.0:
+        shocks.append(f"費城半導體單日劇烈波動 {fmt_s(sox_pct, 2, '%')}")
+    if abs(tsm_pct) >= 3.0:
+        shocks.append(f"台積電 ADR 單日劇烈波動 {fmt_s(tsm_pct, 2, '%')}")
+    if vix_p >= 22.0 or vix_pct >= 10.0:
+        shocks.append(f"VIX 恐慌指數升至 {fmt_p(vix_p, 2)}（單日 {fmt_s(vix_pct, 2, '%')}）")
+    if abs(tnx_diff) >= 0.08:
+        shocks.append(f"美國10年期公債殖利率單日大幅波動 {fmt_s(tnx_diff, 2, '%')}")
+    if abs(twd_diff) >= 0.15:
+        direction = "急貶" if twd_diff > 0 else "急升"
+        shocks.append(f"美元兌新台幣單日{direction} {fmt_s(twd_diff, 2, ' 元')}")
+
+    return {
+        "session_mode": session_mode,
+        "session_label": session_label,
+        "us_time_tw": us_ts_label,
+        "quotes": quotes,
+        "shocks": shocks
+    }
+
+
+def _nth_weekday_of_month(year, month, weekday, n):
+    """weekday: Monday=0 ... Friday=4"""
+    cal = calendar.monthcalendar(year, month)
+    days = [wk[weekday] for wk in cal if wk[weekday] != 0]
+    return datetime(year, month, days[n - 1])
+
+
+def _first_business_day(year, month):
+    d = datetime(year, month, 1)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d
+
+
+def build_tw_macro_and_settlement_calendar(now_tw, tw_trade_date):
+    """生成精確台灣時間（自動適應美東夏/冬令）的國際經濟報告與台指期權結算日曆。"""
+    events = []
+
+    # 1. 聯準會 FOMC 利率決議（美東 14:00 -> 台灣時間隔日凌晨 02:00 或 03:00）
+    for ds in FOMC_ET_DATES:
+        y, m, d = map(int, ds.split("-"))
+        dt_et = datetime(y, m, d, 14, 0, tzinfo=TZ_NY)
+        dt_tw = dt_et.astimezone(TZ_TW)
+        events.append({"name": "聯準會 FOMC 利率決議", "dt_tw": dt_tw, "impact": "HIGH"})
+
+    # 2. 掃描前後兩個月的固定排程報告（非農、ISM PMI、台積電營收）
+    for off in (-1, 0, 1):
+        y, m = now_tw.year, now_tw.month + off
         while m <= 0:
             m += 12
             y -= 1
-        ym = "{:04d}{:02d}01".format(y, m)
-        url = "https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=" + ym + "&response=json"
-        try:
-            res = fetch_json(url)
-            for r in res.get("data", []):
-                d, idx = norm_date(r[0]), to_num(r[4])
-                if d and idx > 0:
-                    tmap[d] = idx
-        except Exception:
-            pass
+        while m > 12:
+            m -= 12
+            y += 1
+
+        # 美國非農就業報告 NFP（每月第一個週五 08:30 ET -> 台灣 20:30 或 21:30）
+        nfp_d = _nth_weekday_of_month(y, m, 4, 1)
+        nfp_tw = datetime(nfp_d.year, nfp_d.month, nfp_d.day, 8, 30, tzinfo=TZ_NY).astimezone(TZ_TW)
+        events.append({"name": "美國非農就業報告 (NFP)", "dt_tw": nfp_tw, "impact": "HIGH"})
+
+        # 美國 ISM 製造業 PMI（每月第一個工作天 10:00 ET -> 台灣 22:00 或 23:00）
+        ism_d = _first_business_day(y, m)
+        ism_tw = datetime(ism_d.year, ism_d.month, ism_d.day, 10, 0, tzinfo=TZ_NY).astimezone(TZ_TW)
+        events.append({"name": "美國 ISM 製造業 PMI", "dt_tw": ism_tw, "impact": "HIGH"})
+
+        # 台積電月營收（每月 10 日 13:30 台灣時間，遇假日順延）
+        tsmc_d = datetime(y, m, 10, 13, 30, tzinfo=TZ_TW)
+        while tsmc_d.weekday() >= 5:
+            tsmc_d += timedelta(days=1)
+        events.append({"name": "台積電月營收公告", "dt_tw": tsmc_d, "impact": "HIGH"})
+
+    # 3. 嘗試讀取本週財經週曆 JSON（補齊 CPI / PCE 等動態日期並轉為台灣時間）
+    try:
+        ff_rows = fetch_json("https://nfs.faireconomy.media/ff_calendar_thisweek.json", timeout=10)
+        if isinstance(ff_rows, list):
+            for r in ff_rows:
+                if str(r.get("country", "")).strip() == "USD" and str(r.get("impact", "")).strip() == "High":
+                    title = str(r.get("title", "")).strip()
+                    d_iso = str(r.get("date", "")).strip()
+                    if any(k in title for k in ("CPI", "PCE", "GDP", "Retail Sales", "Powell")) and d_iso:
+                        dt_parsed = datetime.fromisoformat(d_iso).astimezone(TZ_TW)
+                        events.append({"name": f"美國 {title}", "dt_tw": dt_parsed, "impact": "HIGH"})
+    except Exception:
+        pass
+
+    # 過濾距離目前 -18 小時 ~ +96 小時內的重大事件（全數標示台灣時間）
+    upcoming = []
+    just_released = []
+    seen = set()
+    for ev in sorted(events, key=lambda x: x["dt_tw"]):
+        key = (ev["name"], ev["dt_tw"].strftime("%Y-%m-%d %H:%M"))
+        if key in seen:
+            continue
+        seen.add(key)
+        diff_hrs = (ev["dt_tw"] - now_tw).total_seconds() / 3600.0
+        item_obj = {
+            "name": ev["name"],
+            "time_tw": ev["dt_tw"].strftime("%m/%d %H:%M"),
+            "hours_diff": round(diff_hrs, 1)
+        }
+        if 0 <= diff_hrs <= 72:
+            upcoming.append(item_obj)
+        elif -18 <= diff_hrs < 0:
+            just_released.append(item_obj)
+
+    # 4. 計算台指期月結算（每月第三個週三）與週選擇權結算（每週三）
+    base_dt = datetime.strptime(tw_trade_date, "%Y-%m-%d") if tw_trade_date else datetime(now_tw.year, now_tw.month, now_tw.day)
+    # 下一個週三
+    days_to_wed = (2 - base_dt.weekday()) % 7
+    next_wed = base_dt + timedelta(days=days_to_wed)
+
+    # 本月或下月第三個週三
+    m3_wed = _nth_weekday_of_month(base_dt.year, base_dt.month, 2, 3)
+    if m3_wed < base_dt:
+        ny = base_dt.year + (1 if base_dt.month == 12 else 0)
+        nm = 1 if base_dt.month == 12 else base_dt.month + 1
+        m3_wed = _nth_weekday_of_month(ny, nm, 2, 3)
+
+    # 計算交易日數差（扣除週六日）
+    def count_bdays(d1, d2):
+        if d2 <= d1:
+            return 0
+        c = 0
+        cur = d1 + timedelta(days=1)
+        while cur <= d2:
+            if cur.weekday() < 5:
+                c += 1
+            cur += timedelta(days=1)
+        return c
+
+    bdays_weekly = count_bdays(base_dt, next_wed)
+    bdays_monthly = count_bdays(base_dt, m3_wed)
+
+    return {
+        "upcoming_tw": upcoming[:3],
+        "just_released_tw": just_released[:2],
+        "next_weekly_settle": next_wed.strftime("%m/%d"),
+        "bdays_weekly": bdays_weekly,
+        "next_monthly_settle": m3_wed.strftime("%m/%d"),
+        "bdays_monthly": bdays_monthly
+    }
+
+
+def backfill_65(emap=None):
+    emap = emap or {}
+    now = datetime.now(TZ_TW)
+    tmap = get_taiex_history_map(months_back=4)
 
     days = sorted(tmap.keys())[-65:]
     if not days:
@@ -611,11 +945,13 @@ def backfill_65(emap=None):
 
     mseries = {days[anchor_idx]: anchor_val}
     for i in range(anchor_idx, 0, -1):
-        ci, pi = tmap.get(days[i], 22000.0), tmap.get(days[i - 1], 22000.0)
+        ci = tmap.get(days[i], {}).get("taiex", 22000.0)
+        pi = tmap.get(days[i - 1], {}).get("taiex", 22000.0)
         ratio = (ci / pi) if pi > 0 else 1.0
         mseries[days[i - 1]] = round(mseries[days[i]] / ratio, 2)
     for i in range(anchor_idx, len(days) - 1):
-        ci, ni = tmap.get(days[i], 22000.0), tmap.get(days[i + 1], 22000.0)
+        ci = tmap.get(days[i], {}).get("taiex", 22000.0)
+        ni = tmap.get(days[i + 1], {}).get("taiex", 22000.0)
         ratio = (ni / ci) if ci > 0 else 1.0
         mseries[days[i + 1]] = round(mseries[days[i]] * ratio, 2)
     for d, em in exact_m.items():
@@ -678,7 +1014,10 @@ def backfill_65(emap=None):
                 carry[k] = tf_hist[d][k]
         rec = dict(carry)
         rec["date"] = d
-        rec["taiex"] = tmap.get(d, 0.0)
+        tinfo = tmap.get(d, {})
+        rec["taiex"] = tinfo.get("taiex", 0.0)
+        rec["taiex_pct"] = tinfo.get("taiex_pct", 0.0)
+        rec["turnover_yi"] = tinfo.get("turnover_yi", 0.0)
         rec["margin_maint"] = mseries.get(d, anchor_val)
         rec["maint_source"] = "上市個股加權精算" if d in exact_m else "指數動態推估"
         recs.append(rec)
@@ -707,6 +1046,7 @@ def main():
     v_ret = sum(1 for x in history if abs(to_num(x.get("retail_ratio"))) > 0.01)
     v_fut = sum(1 for x in history if to_num(x.get("foreign_fut_oi", -25000)) not in (0, -25000))
     v_idx = sum(1 for x in history if to_num(x.get("taiex")) > 0)
+    v_turn = sum(1 for x in history[-20:] if to_num(x.get("turnover_yi")) > 0)
     v_mtx_oi = sum(1 for x in history[-15:] if to_num(x.get("mtx_tot_oi")) > 0)
     v_tmf_oi = sum(1 for x in history[-15:] if to_num(x.get("tmf_tot_oi")) > 0)
     v_sbl_bal = sum(1 for x in history[-15:] if to_num(x.get("sbl_bal_k")) > 0)
@@ -720,6 +1060,7 @@ def main():
         or v_ret < 20
         or v_fut < 20
         or v_idx < 20
+        or v_turn < 15
         or v_mtx_oi < 10
         or v_tmf_oi < 10
         or v_sbl_bal < 10
@@ -735,6 +1076,19 @@ def main():
     now = datetime.now(TZ_TW)
     latest = dict(history[-1])
 
+    # 1. 更新大盤指數與成交金額
+    tmap_recent = get_taiex_history_map(months_back=1)
+    if tmap_recent:
+        hmap = {x["date"]: x for x in history if isinstance(x, dict) and "date" in x}
+        for d_k, tinfo in tmap_recent.items():
+            if d_k in hmap:
+                hmap[d_k].update(tinfo)
+        ld_tx = max(tmap_recent.keys())
+        if ld_tx >= latest["date"]:
+            latest.update(tmap_recent[ld_tx])
+            latest["date"] = ld_tx
+
+    # 2. 更新 FinMind 融資與現貨
     fm_tw_recent = get_twse_finmind_bulk(now - timedelta(days=45), now + timedelta(days=1))
     if fm_tw_recent:
         hmap = {x["date"]: x for x in history if isinstance(x, dict) and "date" in x}
@@ -746,6 +1100,7 @@ def main():
             latest.update(fm_tw_recent[ld_tw])
             latest["date"] = ld_tw
 
+    # 3. 更新證交所今日現貨與借券餘額
     tw_d = get_twse_daily("", need_spot=True, need_sbl=True)
     if tw_d:
         d_tw = tw_d.get("date", "")
@@ -754,19 +1109,16 @@ def main():
             if d_tw > latest["date"]:
                 latest["date"] = d_tw
 
-    tx_date, tx_close = get_latest_taiex()
-    if tx_close > 0 and tx_date >= latest["date"]:
-        latest["taiex"] = tx_close
-        if tx_date > latest["date"]:
-            latest["date"] = tx_date
-
-    rm, rm_date, msrc = calc_exact_twse_maint("")
+    # 4. 單次解析 STOCK_DAY_ALL（供維持率精算 + 權值/中小型股廣度分析）
+    sd_date, sd_close_map, breadth_stats = parse_twse_stock_day_all()
+    rm, rm_date, msrc = calc_exact_twse_maint("", preloaded_sd=(sd_date, sd_close_map))
     if rm is not None and (not rm_date or rm_date >= latest["date"]):
         latest["margin_maint"] = rm
         latest["maint_source"] = msrc
         if rm_date and rm_date > latest["date"]:
             latest["date"] = rm_date
 
+    # 5. 更新期交所期權籌碼
     tf_recent = get_taifex_bulk(now - timedelta(days=12), now + timedelta(days=1))
     taifex_fresh = False
     if tf_recent:
@@ -781,11 +1133,44 @@ def main():
             latest.update(tf_recent[ld])
             latest["date"] = ld
 
+    # 6. 整合櫃買指數與權值/中小型股結構背離判斷
+    tpex_info = get_tpex_daily()
+    if breadth_stats and (not breadth_stats.get("date") or breadth_stats["date"] >= latest["date"]):
+        latest["breadth"] = breadth_stats
+    if tpex_info and (not tpex_info.get("date") or tpex_info["date"] >= latest["date"]):
+        latest["tpex"] = tpex_info
+
+    b_cur = latest.get("breadth", {})
+    t_cur = latest.get("tpex", {})
+    adv_c = to_num(b_cur.get("advancers"))
+    dec_c = to_num(b_cur.get("decliners"))
+    top30_pct = to_num(b_cur.get("top30_avg_pct"))
+    rest_pct = to_num(b_cur.get("rest_avg_pct"))
+    top30_share = to_num(b_cur.get("top30_val_share"))
+    tpex_pct = to_num(t_cur.get("tpex_pct"))
+    taiex_pct = to_num(latest.get("taiex_pct"))
+
+    # 嚴格交叉判定是否為「拉權值、殺中小」
+    is_weight_led_div = (
+        adv_c > 0
+        and taiex_pct >= -0.30
+        and (dec_c >= adv_c * 2.0 or (top30_pct - rest_pct >= 1.2 and tpex_pct < -0.3))
+    )
+    latest["is_weight_led_div"] = bool(is_weight_led_div)
+
     if history[-1]["date"] == latest["date"]:
         history[-1] = latest
     else:
         history.append(latest)
     history = history[-250:]
+
+    # 計算連續發生「拉權值、殺中小」的天數
+    div_streak = 0
+    for rec in reversed(history):
+        if rec.get("is_weight_led_div"):
+            div_streak += 1
+        else:
+            break
 
     for i in range(max(0, len(history) - 30), len(history)):
         if to_num(history[i].get("sbl_bal_k")) <= 0:
@@ -818,6 +1203,16 @@ def main():
 
     latest = history[-1]
     sdays = min(60, len(history))
+
+    # 計算量能比（當日成交金額 ÷ 近20交易日均量）
+    valid_turns = [to_num(x.get("turnover_yi")) for x in history if to_num(x.get("turnover_yi")) > 0]
+    cur_turn = valid_turns[-1] if valid_turns else 0.0
+    avg20_turn = round(sum(valid_turns[-20:]) / len(valid_turns[-20:]), 1) if valid_turns else 0.0
+    vol_ratio = round(cur_turn / avg20_turn, 2) if avg20_turn > 0 else 1.0
+
+    # 抓取國際市場地震儀（台灣時間）與經濟報告/結算日曆
+    intl_snap = get_intl_market_snapshot(now, latest["date"])
+    macro_cal = build_tw_macro_and_settlement_calendar(now, latest["date"])
 
     spot_5d_s = [to_num(x.get("inst_spot_5d")) for x in history]
     sbl_5d_pct_s = [to_num(x.get("sbl_chg_5d_pct")) for x in history]
@@ -958,6 +1353,12 @@ def main():
     pcr_pr_series = [calc_pr(pcr_s[max(0, i - 59): i + 1], pcr_s[i]) for i in range(max(0, len(pcr_s) - 60), len(pcr_s))]
 
     alerts = []
+    for sh in intl_snap.get("shocks", []):
+        alerts.append(f"【國際市場地震儀】{sh}（資料時間 {intl_snap.get('us_time_tw')} 台灣時間）")
+    if is_weight_led_div:
+        alerts.append(
+            f"【拉權值・殺中小結構背離】前30大權值平均 {fmt_s(top30_pct, 2, '%')}，但櫃買指數 {fmt_s(tpex_pct, 2, '%')}、上市下跌 {int(dec_c)} 家（連續第 {div_streak} 日）"
+        )
     if cur_maint < 145:
         alerts.append("大盤融資維持率降至 " + fmt_p(cur_maint, 2, "%") + "（低於 145% 追繳警戒線）")
     if d3_maint <= -4.0:
@@ -975,6 +1376,27 @@ def main():
     light = lambda sc, inv=False: "green" if ((100 - sc) if inv else sc) >= 60 else ("red" if ((100 - sc) if inv else sc) <= 40 else "yellow")
     maint_light = "red" if (cur_maint < 148 or d3_maint <= -4.0) else ("yellow" if (cur_maint > 178 or d3_maint <= -2.0) else "green")
 
+    market_env = {
+        "below_ma20": below_ma20,
+        "taiex": cur_taiex,
+        "taiex_pct": taiex_pct,
+        "ma20": ma20,
+        "turnover_yi": cur_turn,
+        "avg20_turn_yi": avg20_turn,
+        "vol_ratio": vol_ratio,
+        "advancers": int(adv_c),
+        "decliners": int(dec_c),
+        "top30_avg_pct": top30_pct,
+        "rest_avg_pct": rest_pct,
+        "top30_val_share": top30_share,
+        "tsmc_pct": to_num(b_cur.get("tsmc_pct")),
+        "tpex_pct": tpex_pct,
+        "is_weight_led_div": is_weight_led_div,
+        "div_streak": div_streak,
+        "intl": intl_snap,
+        "calendar": macro_cal
+    }
+
     output = {
         "updated_at": now.strftime("%Y-%m-%d %H:%M"),
         "trade_date": latest["date"],
@@ -984,6 +1406,7 @@ def main():
         "temp_score": temp_score,
         "status": status,
         "alerts": alerts,
+        "market_env": market_env,
         "dimensions": [
             {
                 "name": "一、現貨大資金",
