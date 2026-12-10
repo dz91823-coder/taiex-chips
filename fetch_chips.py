@@ -208,7 +208,7 @@ def calc_exact_twse_maint(ymd="", known_mgn_yi=0.0):
                 lots = to_num(r.get("MarginPurchaseTodayBalance") or r.get("margin_purchase_today_balance"))
                 if code and lots > 0:
                     margin_lots[code] = lots
-            if margin_total_k <= 0 and 1000.0 <= known_mgn_yi <= 4850.0:
+            if margin_total_k <= 0 and 1000.0 <= known_mgn_yi <= 4650.0:
                 margin_total_k = known_mgn_yi * 1e5
         except Exception:
             pass
@@ -346,9 +346,10 @@ def get_twse_daily(ymd="", need_spot=True, need_mgn=True, need_sbl=True):
                 for r in t.get("data", []):
                     if "融資金額" in str(r[0]):
                         pb, cb = norm_mgn_yi(r[4]), norm_mgn_yi(r[5])
-                        if 1000.0 <= cb <= 4850.0:
+                        if 1000.0 <= cb <= 4650.0:
                             out["margin_bal"] = cb
-                            if 1000.0 <= pb <= 4850.0:
+                            out["mgn_source"] = "TWSE"
+                            if 1000.0 <= pb <= 4650.0:
                                 out["margin_chg_1d"] = round(cb - pb, 1)
         except Exception:
             pass
@@ -370,6 +371,45 @@ def get_twse_daily(ymd="", need_spot=True, need_mgn=True, need_sbl=True):
         except Exception:
             pass
     return out
+
+
+def _parse_opt_daily_rows(opt_daily, pcr_map):
+    for r in opt_daily:
+        d = norm_date(r.get("date", ""))
+        if not d:
+            continue
+        sess = str(r.get("trading_session", "")).strip()
+        if sess and sess not in ("position", "一般", "Regular"):
+            continue
+        cp = str(r.get("call_put", "")).strip().lower()
+        oi = to_num(r.get("open_interest"))
+        if oi > 0:
+            rec = pcr_map.setdefault(d, {"c": 0.0, "p": 0.0})
+            if "賣權" in cp or "put" in cp:
+                rec["p"] += oi
+            elif "買權" in cp or "call" in cp:
+                rec["c"] += oi
+
+
+def _extract_oi_pcr_from_row(r):
+    p_oi, c_oi, oi_ratio = 0.0, 0.0, 0.0
+    for k, v in r.items():
+        kl = str(k).lower()
+        if "volume" in kl:
+            continue
+        if "put" in kl and "open_interest" in kl and "ratio" not in kl:
+            p_oi = to_num(v)
+        elif "call" in kl and "open_interest" in kl and "ratio" not in kl:
+            c_oi = to_num(v)
+        elif "open_interest" in kl and "ratio" in kl:
+            oi_ratio = to_num(v)
+    if p_oi > 0 and c_oi > 0:
+        return round((p_oi / c_oi) * 100.0, 1)
+    if oi_ratio > 0:
+        if oi_ratio < 5.0:
+            oi_ratio *= 100.0
+        return round(oi_ratio, 1)
+    return 0.0
 
 
 def get_taifex_finmind(start_dt, end_dt):
@@ -440,20 +480,29 @@ def get_taifex_finmind(start_dt, end_dt):
         d = norm_date(r.get("date", ""))
         if not d:
             continue
-        p_oi = to_num(r.get("put_open_interest") or r.get("PutOpenInterest"))
-        c_oi = to_num(r.get("call_open_interest") or r.get("CallOpenInterest"))
-        pcr_v = (p_oi / c_oi) * 100.0 if (p_oi > 0 and c_oi > 0) else 0.0
-        if pcr_v <= 0:
-            pcr_v = to_num(
-                r.get("put_call_open_interest_ratio")
-                or r.get("PutCallOpenInterestRatio")
-                or r.get("put_call_ratio")
-                or r.get("PutCallRatio")
+        pcr_v = _extract_oi_pcr_from_row(r)
+        if 75.0 <= pcr_v <= 240.0:
+            ed(d)["pc_oi_ratio"] = pcr_v
+
+    missing_pcr_days = [d for d in fmap.keys() if "pc_oi_ratio" not in ed(d)]
+    if missing_pcr_days:
+        pcr_map = {}
+        cur_p = start_dt
+        while cur_p <= end_dt:
+            nxt_p = min(end_dt, cur_p + timedelta(days=4))
+            chunk_rows = finmind_fetch(
+                "TaiwanOptionDaily",
+                cur_p.strftime("%Y-%m-%d"),
+                nxt_p.strftime("%Y-%m-%d"),
+                "TXO"
             )
-            if 0 < pcr_v < 5.0:
-                pcr_v *= 100.0
-        if 65.0 <= pcr_v <= 240.0:
-            ed(d)["pc_oi_ratio"] = round(pcr_v, 1)
+            _parse_opt_daily_rows(chunk_rows, pcr_map)
+            cur_p = nxt_p + timedelta(days=1)
+        for d, v in pcr_map.items():
+            if v["c"] > 0 and v["p"] > 0 and "pc_oi_ratio" not in ed(d):
+                val = round((v["p"] / v["c"]) * 100.0, 1)
+                if 75.0 <= val <= 240.0:
+                    ed(d)["pc_oi_ratio"] = val
 
     return by_d
 
@@ -476,7 +525,7 @@ def _fetch_taifex_pcr_fallback(start_dt, end_dt, by_d):
                 for r in rd:
                     if len(r) > max(di, pi):
                         d, v = norm_date(r[di]), to_num(r[pi])
-                        if d and 65.0 <= v <= 240.0 and "pc_oi_ratio" not in by_d.setdefault(d, {}):
+                        if d and 75.0 <= v <= 240.0 and "pc_oi_ratio" not in by_d.setdefault(d, {}):
                             by_d[d]["pc_oi_ratio"] = round(v, 1)
         except Exception:
             pass
@@ -491,9 +540,13 @@ def get_taifex_bulk(start_dt, end_dt):
     return by_d
 
 
-def is_valid_twse_mgn(val):
-    v = to_num(val)
-    return 1000.0 <= v <= 4850.0 and abs(v - 3200.0) > 1.0
+def is_valid_twse_mgn(rec_or_val):
+    if isinstance(rec_or_val, dict):
+        v = to_num(rec_or_val.get("margin_bal"))
+        src = rec_or_val.get("mgn_source", "")
+        return src == "TWSE" and 1000.0 <= v <= 4650.0
+    v = to_num(rec_or_val)
+    return 1000.0 <= v <= 4650.0
 
 
 def backfill_60(emap=None):
@@ -529,7 +582,7 @@ def backfill_60(emap=None):
     tw_hist = {}
     for d in days:
         old_rec = emap.get(d, {})
-        need_mgn = not is_valid_twse_mgn(old_rec.get("margin_bal"))
+        need_mgn = not is_valid_twse_mgn(old_rec)
         need_sbl = to_num(old_rec.get("sbl_bal_k")) <= 0
         if not need_mgn and not need_sbl:
             continue
@@ -572,10 +625,10 @@ def backfill_60(emap=None):
 
     first_mgn = 4250.0
     for d in days:
-        if is_valid_twse_mgn(tw_hist.get(d, {}).get("margin_bal")):
+        if is_valid_twse_mgn(tw_hist.get(d, {})):
             first_mgn = tw_hist[d]["margin_bal"]
             break
-        if is_valid_twse_mgn(emap.get(d, {}).get("margin_bal")):
+        if is_valid_twse_mgn(emap.get(d, {})):
             first_mgn = to_num(emap[d]["margin_bal"])
             break
 
@@ -594,6 +647,7 @@ def backfill_60(emap=None):
         "sbl_change_k": 0.0,
         "margin_bal": first_mgn,
         "margin_chg_1d": 0.0,
+        "mgn_source": "TWSE",
         "retail_ratio": 0.0,
         "mtx_retail_ratio": 0.0,
         "tmf_retail_ratio": 0.0,
@@ -610,9 +664,10 @@ def backfill_60(emap=None):
     recs = []
     for d in days:
         old_rec = emap.get(d, {})
-        if is_valid_twse_mgn(old_rec.get("margin_bal")):
+        if is_valid_twse_mgn(old_rec):
             carry["margin_bal"] = to_num(old_rec["margin_bal"])
             carry["margin_chg_1d"] = to_num(old_rec.get("margin_chg_1d"))
+            carry["mgn_source"] = "TWSE"
         if to_num(old_rec.get("sbl_bal_k")) > 0:
             carry["sbl_bal_k"] = to_num(old_rec["sbl_bal_k"])
             carry["sbl_change_k"] = to_num(old_rec.get("sbl_change_k"))
@@ -620,7 +675,7 @@ def backfill_60(emap=None):
             carry["spot_today"] = fm_spot_hist[d]["spot_today"]
         elif to_num(old_rec.get("spot_today")) != 0:
             carry["spot_today"] = to_num(old_rec["spot_today"])
-        for k in ("sbl_bal_k", "sbl_change_k", "margin_bal", "margin_chg_1d"):
+        for k in ("sbl_bal_k", "sbl_change_k", "margin_bal", "margin_chg_1d", "mgn_source"):
             if k in tw_hist.get(d, {}):
                 carry[k] = tw_hist[d][k]
         for k in tf_keys:
@@ -659,9 +714,9 @@ def main():
     v_idx = sum(1 for x in history if to_num(x.get("taiex")) > 0)
     v_tmf_oi = sum(1 for x in history[-15:] if to_num(x.get("tmf_tot_oi")) > 0)
     v_sbl_bal = sum(1 for x in history[-15:] if to_num(x.get("sbl_bal_k")) > 0)
-    bad_mgn = sum(1 for x in history[-30:] if not is_valid_twse_mgn(x.get("margin_bal")))
-    bad_pcr = sum(1 for x in history[-15:] if to_num(x.get("pc_oi_ratio")) < 65.0)
-    distinct_pcr = len(set(round(to_num(x.get("pc_oi_ratio")), 1) for x in history[-15:] if to_num(x.get("pc_oi_ratio")) >= 65.0))
+    bad_mgn = sum(1 for x in history[-30:] if not is_valid_twse_mgn(x))
+    bad_pcr = sum(1 for x in history[-20:] if to_num(x.get("pc_oi_ratio")) < 80.0)
+    distinct_pcr = len(set(round(to_num(x.get("pc_oi_ratio")), 1) for x in history[-15:] if to_num(x.get("pc_oi_ratio")) >= 80.0))
     v_exact_m = sum(1 for x in history[-4:] if x.get("maint_source") == "上市個股加權精算")
 
     need_rebuild = (
@@ -732,7 +787,7 @@ def main():
 
     for i in range(max(0, len(history) - 30), len(history)):
         d_str = history[i]["date"].replace("-", "")
-        need_m = not is_valid_twse_mgn(history[i].get("margin_bal"))
+        need_m = not is_valid_twse_mgn(history[i])
         need_s = to_num(history[i].get("sbl_bal_k")) <= 0
         if need_m or need_s:
             it = get_twse_daily(d_str, need_spot=False, need_mgn=need_m, need_sbl=need_s)
