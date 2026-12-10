@@ -330,25 +330,29 @@
     .report-lead {
       font-size: 13.5px;
       color: #e2e8f0;
-      line-height: 1.65;
-      margin-bottom: 12px;
-      background: rgba(11, 17, 32, 0.45);
-      padding: 10px 12px;
+      line-height: 1.68;
+      margin-bottom: 13px;
+      background: rgba(11, 17, 32, 0.48);
+      padding: 11px 13px;
       border-radius: 10px;
       border-left: 3px solid var(--accent);
+    }
+
+    .report-lead strong {
+      color: #ffffff;
     }
 
     .report-bullets {
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 11px;
     }
 
     .report-bullets li {
       font-size: 13px;
       color: #cbd5e1;
-      line-height: 1.6;
+      line-height: 1.65;
       padding-left: 14px;
       position: relative;
     }
@@ -643,7 +647,7 @@
       const pills = [];
 
       if (env.vol_ratio > 0) {
-        const vTag = env.vol_ratio < 0.85 ? "量縮" : (env.vol_ratio > 1.15 ? "放量" : "均量");
+        const vTag = env.vol_ratio < 0.85 ? "量縮觀望" : (env.vol_ratio > 1.15 ? "放量表態" : "常態均量");
         pills.push(`<span class="env-pill">量比 ${env.vol_ratio.toFixed(2)}x (${vTag})</span>`);
       }
 
@@ -655,7 +659,8 @@
 
       if (q.twd && q.twd.price > 0) {
         const cls = Math.abs(q.twd.diff) >= 0.15 ? "env-pill danger" : "env-pill";
-        pills.push(`<span class="${cls}">台幣 ${q.twd.price.toFixed(2)} (${fmtSigned(q.twd.diff, 2)})</span>`);
+        const twdTag = q.twd.diff >= 0.15 ? "資金匯出" : (q.twd.diff <= -0.10 ? "熱錢匯入" : "匯率平穩");
+        pills.push(`<span class="${cls}">台幣 ${q.twd.price.toFixed(2)} (${twdTag})</span>`);
       }
 
       if (q.sox && q.sox.price > 0) {
@@ -665,8 +670,11 @@
       }
 
       if (q.vix && q.vix.price > 0) {
-        const cls = (q.vix.price >= 22 || q.vix.pct >= 10) ? "env-pill danger" : "env-pill";
-        pills.push(`<span class="${cls}">VIX ${q.vix.price.toFixed(2)} (${fmtSigned(q.vix.pct, 1)}%)</span>`);
+        const isPanic = q.vix.price >= 25;
+        const isTense = q.vix.price >= 20 || q.vix.pct >= 10;
+        const cls = isPanic ? "env-pill danger" : (isTense ? "env-pill warn" : "env-pill");
+        const vixTag = isPanic ? "高度恐慌" : (isTense ? "避險升溫" : "情緒平穩");
+        pills.push(`<span class="${cls}">VIX ${q.vix.price.toFixed(2)} (${vixTag})</span>`);
       }
 
       const upcoming = cal.upcoming_tw || [];
@@ -711,120 +719,150 @@
       const pcrIt = findItem(dims, ["未平倉", "P/C 比"]) || findItem(dims, ["未平倉 P/C 比"]);
       const pcrPrIt = findItem(dims, ["百分位"]);
 
-      // 1. Stance & Lead Playbook (with Time-Lag, International Shock & Macro Calendar)
+      const vixP = q.vix ? Number(q.vix.price || 0) : 0;
+      const vixPct = q.vix ? Number(q.vix.pct || 0) : 0;
+      const tnxP = q.tnx ? Number(q.tnx.price || 0) : 0;
+      const tnxDiff = q.tnx ? Number(q.tnx.diff || 0) : 0;
+
+      // 1. 總結定調與操作對策（直接翻譯 VIX、美債、時差與財經日曆的「然後呢？」）
       let stanceText = "逆風偏空・防守優先";
       let stanceClass = "stance-bear";
-      let leadText = "";
+      let baseAction = "";
 
-      if (status.key === "freezing") {
-        stanceText = "恐慌冰點・靜待落底";
+      if (vixP >= 25) {
+        stanceText = "國際高度恐慌・嚴防外資提款";
+        stanceClass = "stance-bear";
+        baseAction = `華爾街避險情緒已進入高度恐慌區（VIX 恐慌指數衝上 <strong>${vixP.toFixed(2)}</strong>，超過 25 代表美股大戶正急著買保險防大跌）。<strong>這對台股的實際影響是：</strong>國際資金在恐慌時通常會優先把台股當提款機減碼降風險，早盤高機率面臨外資開盤調節與盤中劇烈震盪，操作上應保留現金、降低槓桿，切勿一開低就急著進場接刀。`;
+      } else if (status.key === "freezing") {
+        stanceText = "恐慌冰點・靜待落底訊號";
         stanceClass = "stance-rebound";
-        leadText = `多空總分 ${bull} 分、市場溫度降至 ${temp} 度冰點區，短線恐慌賣壓正在宣洩中，操作上先保留現金、靜待法人現貨止賣與借券回補訊號浮現。`;
+        baseAction = `多空總分僅 ${bull} 分、市場溫度降至 ${temp} 度冰點區，代表短線恐慌賣壓正在集中宣洩。<strong>這對操作的意義是：</strong>此時殺低容易砍在阿呆谷，但也還沒看到大戶回頭買進的證據，先保留現金、靜待外資現貨停止大賣與借券回補訊號出現再動作。`;
       } else if (status.key === "rebound") {
-        stanceText = "月線之下・籌碼背離";
+        stanceText = "月線之下・籌碼背離防軋空";
         stanceClass = "stance-rebound";
-        leadText = `大盤指數仍壓在月線之下、技術面尚未翻多，不宜重壓抄底；但籌碼總分已回升至 ${bull} 分，空單回補或散戶追空使下檔支撐轉強，慎防空單遭急彈軋空。`;
+        baseAction = `大盤指數仍壓在月線之下、整體趨勢還沒翻多，不宜重壓抄底；但籌碼總分已回升至 ${bull} 分，代表法人空單正在回補或散戶追空過頭。<strong>這對操作的意義是：</strong>盤勢容易出現跌深急彈，空手者可小額搶短但要設好停利，持有空單者則要提防被突然軋空。`;
       } else if (status.key === "overheated") {
-        stanceText = "多頭延續・高檔控槓桿";
+        stanceText = "多頭延續・高檔控管槓桿";
         stanceClass = "stance-rebound";
-        leadText = `大盤站穩月線且多空總分達 ${bull} 分，惟市場溫度升至 ${temp} 度高檔過熱區，避免過度追價與滿倉槓桿，提防高檔急回洗盤。`;
+        baseAction = `大盤站穩月線且多空總分達 ${bull} 分，多頭格局仍在，但市場槓桿溫度已升至 ${temp} 度過熱區。<strong>這對操作的意義是：</strong>散戶追價與槓桿偏高時，盤中隨時容易出現獲利了結的急跌洗盤，操作上不追高、保留部分現金即可。`;
       } else if (status.key === "tailwind") {
         stanceText = "順風健康・偏多操作";
         stanceClass = "stance-bull";
-        leadText = `大盤站穩月線且籌碼多空總分達 ${bull} 分（溫度 ${temp} 度適中），法人現貨與期權結構同步偏多支撐，順勢偏多操作即可。`;
+        baseAction = `大盤站穩月線且籌碼多空總分達 ${bull} 分（市場溫度 ${temp} 度適中、無過熱疑慮），法人現貨與期權結構同步偏多支撐，順勢偏多操作、抱牢強勢股即可。`;
       } else {
         stanceText = "逆風偏空・防守優先";
         stanceClass = "stance-bear";
-        leadText = `目前多空總分僅 ${bull} 分、籌碼結構偏弱，法人現貨與選擇權支撐同步退守，短線空方慣性仍在，操作上以降低槓桿、反彈調節為主，不宜貿然重壓抄底。`;
+        baseAction = `目前籌碼多空總分僅 ${bull} 分、大盤結構偏弱，法人現貨與選擇權支撐同步退守，短線空方慣性仍在。<strong>這對操作的意義是：</strong>盤面反彈容易遇到解套賣壓，操作上以降低槓桿、反彈調節弱勢股為主，不宜貿然重壓抄底。`;
       }
 
-      // 補充時差盤態與台灣時間財經日曆說明
-      const calNotes = [];
+      // 補充 VIX 20~25 溫和緊繃或美債殖利率劇烈波動白話解讀
+      let macroExtra = "";
+      if (vixP > 0 && vixP < 25 && (vixP >= 20 || vixPct >= 10)) {
+        macroExtra += ` 此外，美股 VIX 恐慌指數升至 <strong>${vixP.toFixed(2)}</strong>（單日 ${fmtSigned(vixPct, 1)}%），代表美股避險情緒升溫，外資在台股的追價意願會轉趨保守。`;
+      } else if (vixP > 0 && vixP < 20 && status.key !== "freezing") {
+        macroExtra += ` 外部情緒方面，美股 VIX 指數維持在 <strong>${vixP.toFixed(2)}</strong>（低於 20 代表華爾街情緒平穩），國際恐慌干擾低，台股可回歸自身籌碼表現。`;
+      }
+
+      if (Math.abs(tnxDiff) >= 0.08 && tnxP > 0) {
+        if (tnxDiff > 0) {
+          macroExtra += ` 同時美國 10 年期公債殖利率單日急升 <strong>${fmtSigned(tnxDiff, 2)}%</strong>至 <strong>${tnxP.toFixed(2)}%</strong>，代表市場擔心利率降不下來，高價電子與 AI 權值股的估值容易受壓抑。`;
+        } else {
+          macroExtra += ` 同時美國 10 年期公債殖利率單日急降 <strong>${fmtSigned(tnxDiff, 2)}%</strong>至 <strong>${tnxP.toFixed(2)}%</strong>，反映資金湧入美債避險或降息預期升溫。`;
+        }
+      }
+
+      // 補充台灣時間財經日曆與時差落差提醒
       const upcoming = cal.upcoming_tw || [];
       const released = cal.just_released_tw || [];
-      if (released.length > 0) {
-        calNotes.push(`剛揭露「${released[0].name}」（台灣時間 ${released[0].time_tw}）`);
-      }
       if (upcoming.length > 0) {
-        calNotes.push(`台灣時間 ${upcoming[0].time_tw} 將公布「${upcoming[0].name}」（數據前夕法人易有例行避險單）`);
+        macroExtra += ` <strong>行事曆提醒：</strong>台灣時間 <strong>${upcoming[0].time_tw}</strong> 將公布「${upcoming[0].name}」，數據揭露前夕外資常會先在期權買保險避險，屬於例行性防禦，勿過度解讀為趨勢崩盤。`;
+      } else if (released.length > 0) {
+        macroExtra += ` <strong>行事曆提醒：</strong>台灣時間 <strong>${released[0].time_tw}</strong> 剛公布「${released[0].name}」，盤面正消化數據結果。`;
       }
-      const calSuffix = calNotes.length > 0 ? `；國際日曆方面，${calNotes.join("，")}。` : "";
 
-      let timeLagNote = "";
-      if (intl.session_mode === "morning_settled" && shocks.length > 0) {
-        timeLagNote = ` <strong>⚠️ 隔夜國際劇烈震盪警示：</strong>${shocks.join("、")}，昨日 15:00 台股盤後籌碼尚未反映此隔夜變動，今日早盤切勿單憑昨日籌碼數據逆勢接刀。`;
+      if (intl.session_mode === "morning_settled" && shocks.length > 0 && vixP < 25) {
+        macroExtra += ` <strong>⚠️ 隔夜時差提醒：</strong>昨夜國際市場出現劇烈波動（${shocks.join("、")}），昨日 15:00 台股盤後籌碼尚未反映此變化，早盤須優先消化隔夜賣壓。`;
       } else if (intl.session_mode === "evening_pending") {
-        timeLagNote = ` （註：目前為台股盤後定錨階段，美股正規盤尚未收盤，國際行情暫參考前夜 ${intl.us_time_tw || "-"} 台灣時間收盤定價）。`;
+        macroExtra += ` （目前為台股盤後定錨階段，美股正規盤尚未收盤，國際數據暫參考前夜 ${intl.us_time_tw || "-"} 台灣時間收盤定價）。`;
       }
 
-      leadText = leadText + calSuffix + timeLagNote;
-
+      const leadText = baseAction + macroExtra;
       const bullets = [];
 
-      // 2. Spot & SBL + USD/TWD Cross-Check
+      // 2. 外資資金動向（會不會繼續賣？結合匯率與借券翻譯）
       if (spotIt && sblIt) {
         const spot5d = parseNum(spotIt.value);
         const spot1d = parseNum(spotIt.delta);
         const sblPct = parseNum(sblIt.value);
         const sblDeltaClean = (sblIt.delta || "").replace(/^近5日\s*/, "");
 
-        let twdCross = "";
+        let twdMeaning = "";
         if (q.twd && q.twd.price > 0) {
           const td = q.twd.diff;
           if (spot1d < -100 && td >= 0.15) {
-            twdCross = `，且美元兌新台幣急貶 <strong>${fmtSigned(td, 2)} 元</strong>至 <strong>${q.twd.price.toFixed(2)}</strong>，顯示外資熱錢呈現實質匯出撤離`;
-          } else if (spot1d < -100 && td < 0.15) {
-            twdCross = `，不過美元兌新台幣報 <strong>${q.twd.price.toFixed(2)}</strong>（單日 <strong>${fmtSigned(td, 2)} 元</strong>），未見熱錢恐慌急撤，偏向帳面調節`;
-          } else if (spot1d > 100 && td <= -0.10) {
-            twdCross = `，搭配新台幣升值（<strong>${q.twd.price.toFixed(2)}</strong>，單日 <strong>${fmtSigned(td, 2)} 元</strong>），熱錢匯入動能明確`;
+            twdMeaning = `，加上美元兌新台幣單日急貶 <strong>${fmtSigned(td, 2)} 元</strong>至 <strong>${q.twd.price.toFixed(2)}</strong>，代表外資賣完股票後把錢換成美金匯出台灣，屬於<strong>實質熱錢撤離</strong>，賣壓較容易延續`;
+          } else if (spot1d < -100 && td > 0.03) {
+            twdMeaning = `，搭配美元兌新台幣微貶至 <strong>${q.twd.price.toFixed(2)}</strong>（單日 <strong>${fmtSigned(td, 2)} 元</strong>），資金確實有小幅外流降風險跡象，但尚未到恐慌性大撤資`;
+          } else if (spot1d < -100 && td <= 0.03) {
+            twdMeaning = `，不過美元兌新台幣報 <strong>${q.twd.price.toFixed(2)}</strong>（單日 <strong>${fmtSigned(td, 2)} 元</strong>）走勢平穩，代表資金還留在台灣帳戶裡，外資賣超多半只是<strong>帳面換股調整</strong>，殺傷力有限`;
+          } else if (spot1d > 100 && td <= -0.08) {
+            twdMeaning = `，同時新台幣升值至 <strong>${q.twd.price.toFixed(2)}</strong>（單日 <strong>${fmtSigned(td, 2)} 元</strong>），代表國際熱錢正實質匯入推升台股`;
           }
         }
 
         let spotDesc = "";
         if (spot5d >= 0 && spot1d >= 0) {
-          spotDesc = `外資與投信近 5 日累計買超 <strong>${fmtSigned(spot5d, 1)} 億</strong>（今日買超 <strong>${fmtSigned(spot1d, 1)} 億</strong>）${twdCross}，大資金現貨買盤穩健推進`;
+          spotDesc = `外資與投信近 5 日累計買超 <strong>${fmtSigned(spot5d, 1)} 億</strong>（今日買超 <strong>${fmtSigned(spot1d, 1)} 億</strong>）${twdMeaning}，大資金買盤穩健`;
         } else if (spot5d < 0 && spot1d <= -300) {
-          spotDesc = `外資與投信近 5 日累計賣超 <strong>${fmtSigned(spot5d, 1)} 億</strong>（今日單日重手提款 <strong>${fmtSigned(spot1d, 1)} 億</strong>）${twdCross}，現貨賣壓沉重`;
+          spotDesc = `外資與投信近 5 日累計賣超 <strong>${fmtSigned(spot5d, 1)} 億</strong>（今日單日重手提款 <strong>${fmtSigned(spot1d, 1)} 億</strong>）${twdMeaning}`;
         } else if (spot5d < 0) {
-          spotDesc = `外資與投信近 5 日累計賣超 <strong>${fmtSigned(spot5d, 1)} 億</strong>（今日 <strong>${fmtSigned(spot1d, 1)} 億</strong>）${twdCross}，現貨仍處調節格局`;
+          spotDesc = `外資與投信近 5 日累計賣超 <strong>${fmtSigned(spot5d, 1)} 億</strong>（今日 <strong>${fmtSigned(spot1d, 1)} 億</strong>）${twdMeaning}`;
         } else {
-          spotDesc = `外資與投信近 5 日累計 <strong>${fmtSigned(spot5d, 1)} 億</strong>，但今日轉為賣超 <strong>${fmtSigned(spot1d, 1)} 億</strong>${twdCross}，短線買盤力道受阻`;
+          spotDesc = `外資與投信近 5 日累計 <strong>${fmtSigned(spot5d, 1)} 億</strong>，但今日轉為賣超 <strong>${fmtSigned(spot1d, 1)} 億</strong>${twdMeaning}，短線買盤力道受阻`;
         }
 
         let sblDesc = "";
         if (sblPct < 0) {
-          sblDesc = `；借券賣出餘額近 5 日減少 <strong>${fmtSigned(sblPct, 2)}%</strong>（${sblDeltaClean}），顯示部分機構空單已逢低買回還券，非全面無差別放空。`;
+          sblDesc = `；借券賣出餘額近 5 日減少 <strong>${fmtSigned(sblPct, 2)}%</strong>（${sblDeltaClean}），代表部分機構空單已開始逢低買回股票還券，非全面無差別放空。`;
         } else if (sblPct > 0) {
-          sblDesc = `；同時借券賣出餘額近 5 日增加 <strong>${fmtSigned(sblPct, 2)}%</strong>（${sblDeltaClean}），法人借券放空庫存同步墊高，增添上方賣壓。`;
+          sblDesc = `；同時借券賣出餘額近 5 日增加 <strong>${fmtSigned(sblPct, 2)}%</strong>（${sblDeltaClean}），代表法人還在借股票放空，上方實質賣壓同步墊高。`;
         } else {
-          sblDesc = `；借券賣出餘額近 5 日變動 <strong>0.00%</strong>（${sblDeltaClean}），空單庫存持平觀望。`;
+          sblDesc = `；借券賣出餘額近 5 日持平（${sblDeltaClean}），法人放空庫存暫無明顯增減。`;
         }
-        bullets.push(`<strong>現貨與匯率動向：</strong>${spotDesc}${sblDesc}`);
+        bullets.push(`<strong>外資資金動向（會不會繼續賣？）：</strong>${spotDesc}${sblDesc}`);
       }
 
-      // 3. Volume & Breadth (Top 30 Weighted vs. Remaining TWSE & TPEx)
+      // 3. 大盤量價與結構（指數是真強還是假撐？）
       if (env.vol_ratio > 0 && (env.advancers > 0 || env.decliners > 0)) {
         const vr = env.vol_ratio;
-        const volText = vr < 0.85
-          ? `大盤成交量能比為 <strong>${vr.toFixed(2)}x</strong>（${env.turnover_yi} 億 / 20日均量 ${env.avg20_turn_yi} 億），量能萎縮、反彈續航力偏弱`
-          : (vr > 1.15
-            ? `大盤成交量能比放大至 <strong>${vr.toFixed(2)}x</strong>（${env.turnover_yi} 億 / 20日均量 ${env.avg20_turn_yi} 億），資金交投熱絡`
-            : `大盤成交量能比為 <strong>${vr.toFixed(2)}x</strong>（${env.turnover_yi} 億 / 20日均量 ${env.avg20_turn_yi} 億），維持常態均量`);
+        let volText = "";
+        if (vr < 0.85) {
+          volText = `大盤成交量能比僅 <strong>${vr.toFixed(2)}x</strong>（${env.turnover_yi} 億 / 20日均量 ${env.avg20_turn_yi} 億），低於 0.85 代表大戶在觀望沒進場，這種時候指數若上漲多半只是「無量弱反彈」，碰到壓力容易再跌回來，切勿追高`;
+        } else if (vr > 1.15) {
+          volText = `大盤成交量能比放大至 <strong>${vr.toFixed(2)}x</strong>（${env.turnover_yi} 億 / 20日均量 ${env.avg20_turn_yi} 億），高於 1.15 代表真金白銀進場表態，量能動能充足`;
+        } else {
+          volText = `大盤成交量能比為 <strong>${vr.toFixed(2)}x</strong>（${env.turnover_yi} 億 / 20日均量 ${env.avg20_turn_yi} 億），成交熱度維持正常平均水準`;
+        }
 
-        let structText = `；上市上漲 <strong>${env.advancers}</strong> 家、下跌 <strong>${env.decliners}</strong> 家（櫃買指數 <strong>${fmtSigned(env.tpex_pct || 0, 2)}%</strong>）。`;
-
+        let structText = "";
         if (env.is_weight_led_div) {
           const streakTxt = env.div_streak >= 2 ? `（已連續 <strong>${env.div_streak}</strong> 個交易日出現此背離）` : "";
           const followUp = (env.below_ma20 || bull < 52)
-            ? `<strong>後續推演：</strong>大盤處於弱勢結構且集中撐權值${streakTxt}，指數表面抗跌但中小型股承接力已掏空，一旦權值股鬆動，大盤極易出現向下補跌，切勿因指數沒跌而重壓做多。`
-            : `<strong>後續推演：</strong>大盤站穩月線但資金高度集中前30大權值股（平均 <strong>${fmtSigned(env.top30_avg_pct, 2)}%</strong> vs. 其餘上市 <strong>${fmtSigned(env.rest_avg_pct, 2)}%</strong>）${streakTxt}，呈現強者恆強分化，操作宜聚焦大型權值或指數標的，避免抄底弱勢中小型股。`;
+            ? `<strong>這代表什麼風險？</strong>大盤處於弱勢格局卻集中資金撐權值${streakTxt}，指數表面抗跌但中小型股承接力已經掏空，一旦權值股撐不住，大盤極易出現向下補跌，千萬別因為大盤跌幅不大就重壓做多或抄底中小型股。`
+            : `<strong>這代表什麼影響？</strong>大盤站穩月線但資金高度集中前30大權值股${streakTxt}，呈現強者恆強分化，操作宜聚焦大型權值股或大盤 ETF，避免去抄底弱勢中小型股。`;
 
-          structText = `；偵測到<strong>「拉權值、殺中小」結構背離</strong>——前30大權值股平均 <strong>${fmtSigned(env.top30_avg_pct, 2)}%</strong>（佔大盤成交 <strong>${env.top30_val_share}%</strong>），但扣除權值後其餘上市股平均 <strong>${fmtSigned(env.rest_avg_pct, 2)}%</strong>、櫃買指數 <strong>${fmtSigned(env.tpex_pct || 0, 2)}%</strong>，上市下跌家數達 <strong>${env.decliners}</strong> 家（上漲僅 ${env.advancers} 家）。${followUp}`;
+          structText = `；盤面出現<strong>「拉權值、殺中小」結構背離</strong>——前30大權值股平均 <strong>${fmtSigned(env.top30_avg_pct, 2)}%</strong>，但扣除權值後其餘上市股平均 <strong>${fmtSigned(env.rest_avg_pct, 2)}%</strong>、櫃買指數 <strong>${fmtSigned(env.tpex_pct || 0, 2)}%</strong>，上市下跌家數達 <strong>${env.decliners}</strong> 家（上漲僅 ${env.advancers} 家）。${followUp}`;
+        } else if (env.advancers > env.decliners * 1.5) {
+          structText = `；上市上漲 <strong>${env.advancers}</strong> 家遠多於下跌 <strong>${env.decliners}</strong> 家（櫃買指數 <strong>${fmtSigned(env.tpex_pct || 0, 2)}%</strong>），大小型股同步走強，漲勢結構健康有共識。`;
+        } else if (env.decliners > env.advancers * 1.5) {
+          structText = `；上市下跌 <strong>${env.decliners}</strong> 家遠多於上漲 <strong>${env.advancers}</strong> 家（櫃買指數 <strong>${fmtSigned(env.tpex_pct || 0, 2)}%</strong>），全市場多數個股走跌，盤面體感偏弱、選股難度高。`;
+        } else {
+          structText = `；上市上漲 <strong>${env.advancers}</strong> 家、下跌 <strong>${env.decliners}</strong> 家（櫃買指數 <strong>${fmtSigned(env.tpex_pct || 0, 2)}%</strong>），個股漲跌互見、輪動表現。`;
         }
-        bullets.push(`<strong>量價與結構廣度：</strong>${volText}${structText}`);
+        bullets.push(`<strong>大盤量價與結構（指數是真強還是假撐？）：</strong>${volText}${structText}`);
       }
 
-      // 4. Margin Maintenance (Level vs 3D Slope) & 20D Growth
+      // 4. 散戶槓桿與斷頭風險（會不會引發追繳賣壓？）
       if (maintIt && mgnIt) {
         const maintVal = parseNum(maintIt.value);
         const d3Match = (maintIt.delta || "").match(/近3日\s*([+-]?\d+(?:\.\d+)?)/);
@@ -832,15 +870,15 @@
 
         let maintDesc = "";
         if (maintVal < 120) {
-          maintDesc = `大盤融資維持率已跌破 120% 法定追繳門檻（目前僅 <strong>${maintVal.toFixed(2)}%</strong>，近 3 日 <strong>${fmtSigned(d3Maint, 2)}%</strong>），全市場面臨斷頭追繳賣壓，務必嚴控槓桿`;
+          maintDesc = `大盤融資維持率已跌破 120% 法定追繳門檻（目前僅 <strong>${maintVal.toFixed(2)}%</strong>，近 3 日 <strong>${fmtSigned(d3Maint, 2)}%</strong>），代表全市場已開始出現強制斷頭賣壓，短線殺盤力道兇猛，務必避開高融資個股`;
         } else if (maintVal < 148) {
-          maintDesc = `大盤融資維持率已跌破 148% 警戒線（目前 <strong>${maintVal.toFixed(2)}%</strong>，近 3 日 <strong>${fmtSigned(d3Maint, 2)}%</strong>），融資安全墊偏薄，須留意個股追繳賣壓擴散`;
+          maintDesc = `大盤融資維持率已跌破 148% 警戒線（目前 <strong>${maintVal.toFixed(2)}%</strong>，近 3 日 <strong>${fmtSigned(d3Maint, 2)}%</strong>），代表許多融資戶已開始收到追繳通知，若大盤再跌容易引發多殺多`;
         } else if (d3Maint <= -4.0) {
-          maintDesc = `大盤融資維持率目前為 <strong>${maintVal.toFixed(2)}%</strong>，整體水位仍守在 148% 警戒線與 120% 追繳門檻之上，但受近 3 日急跌 <strong>${fmtSigned(d3Maint, 2)}%</strong> 影響，散戶安全墊正快速縮水`;
+          maintDesc = `大盤融資維持率目前為 <strong>${maintVal.toFixed(2)}%</strong>，距離 148% 警戒線與 120% 法定追繳門檻還有一段緩衝，暫時不會發生全市場大規模斷頭；不過近 3 日急跌了 <strong>${fmtSigned(d3Maint, 2)}%</strong>，代表融資戶的獲利安全墊正在快速縮水，若大盤續跌，個股停損賣壓會逐漸浮現`;
         } else if (d3Maint <= -2.0) {
-          maintDesc = `大盤融資維持率為 <strong>${maintVal.toFixed(2)}%</strong>，整體水位尚屬安全，惟近 3 日回落 <strong>${fmtSigned(d3Maint, 2)}%</strong>，槓桿緩衝略為收斂`;
+          maintDesc = `大盤融資維持率為 <strong>${maintVal.toFixed(2)}%</strong>，整體水位尚屬安全，惟近 3 日回落 <strong>${fmtSigned(d3Maint, 2)}%</strong>，融資緩衝略為收斂`;
         } else {
-          maintDesc = `大盤融資維持率維持在 <strong>${maintVal.toFixed(2)}%</strong>（近 3 日 <strong>${fmtSigned(d3Maint, 2)}%</strong>），整體融資帳戶安全墊穩健`;
+          maintDesc = `大盤融資維持率維持在 <strong>${maintVal.toFixed(2)}%</strong>（近 3 日 <strong>${fmtSigned(d3Maint, 2)}%</strong>），整體融資帳戶安全墊穩健，暫無斷頭追繳之虞`;
         }
 
         const mgn20d = parseNum(mgnIt.value);
@@ -849,16 +887,16 @@
 
         let mgnDesc = "";
         if (mgn20d >= 5.0) {
-          mgnDesc = `；且近 20 日融資餘額增速衝高至 <strong>${fmtSigned(mgn20d, 2)}%</strong>${mgnComp}，散戶追價或攤平接刀速度過快，籌碼趨於凌亂。`;
+          mgnDesc = `；且近 20 日融資餘額增速衝高至 <strong>${fmtSigned(mgn20d, 2)}%</strong>${mgnComp}，代表散戶借錢追價或逆勢攤平速度過快，籌碼變亂、反彈容易遇到解套賣壓。`;
         } else if (mgn20d > 0) {
           mgnDesc = `；近 20 日融資餘額溫和增加 <strong>${fmtSigned(mgn20d, 2)}%</strong>${mgnComp}，槓桿擴張尚在可控範圍。`;
         } else {
-          mgnDesc = `；所幸近 20 日融資餘額增速為 <strong>${fmtSigned(mgn20d, 2)}%</strong>${mgnComp}，融資呈現收斂降溫，尚未出現散戶失控暴衝接刀的現象。`;
+          mgnDesc = `；所幸近 20 日融資餘額增速為 <strong>${fmtSigned(mgn20d, 2)}%</strong>${mgnComp}，融資呈現收斂降溫，尚未出現散戶失控暴衝攤平的現象。`;
         }
-        bullets.push(`<strong>信用與槓桿：</strong>${maintDesc}${mgnDesc}`);
+        bullets.push(`<strong>散戶槓桿與斷頭風險（會不會引發追繳賣壓？）：</strong>${maintDesc}${mgnDesc}`);
       }
 
-      // 5. Futures (MTX vs TMF + Foreign TX) + US Tech Linkage
+      // 5. 期貨與選擇權多空（短線容易反彈還是續跌？）
       if (mtxIt && tmfIt && ffutIt) {
         const mtxVal = parseNum(mtxIt.value);
         const tmfVal = parseNum(tmfIt.value);
@@ -868,15 +906,15 @@
 
         let retailDesc = "";
         if (mtxVal < -5 && tmfVal > 10) {
-          retailDesc = `期貨散戶出現明顯分歧——小台散戶多空比為 <strong>${fmtSigned(mtxVal, 2)}%</strong> 偏空操作，但微台散戶多空比高達 <strong>${fmtSigned(tmfVal, 2)}%</strong>，小額散戶逆勢重倉作多容易成為短線下殺洗盤的負擔`;
+          retailDesc = `期貨散戶出現明顯對作——中實戶（小台 <strong>${fmtSigned(mtxVal, 2)}%</strong>）偏空防守，但小額散戶（微台 <strong>${fmtSigned(tmfVal, 2)}%</strong>）卻逆勢重倉作多，在偏空盤勢下，微台散戶的多單很容易成為主力下殺洗盤的提款對象`;
         } else if (mtxVal > 5 && tmfVal < -10) {
-          retailDesc = `期貨散戶呈現分歧——小台散戶多空比為 <strong>${fmtSigned(mtxVal, 2)}%</strong> 偏多，而微台散戶多空比為 <strong>${fmtSigned(tmfVal, 2)}%</strong> 偏空，整體方向互相抵銷`;
+          retailDesc = `期貨散戶呈現對作——小台（<strong>${fmtSigned(mtxVal, 2)}%</strong>）偏多、微台（<strong>${fmtSigned(tmfVal, 2)}%</strong>）偏空，多空力道互相抵銷`;
         } else if (mtxVal <= -10 && tmfVal <= -10) {
-          retailDesc = `小台（<strong>${fmtSigned(mtxVal, 2)}%</strong>）與微台（<strong>${fmtSigned(tmfVal, 2)}%</strong>）散戶同步大舉放空，形成高度一致的反指標軋空燃料，有利下檔支撐`;
+          retailDesc = `小台（<strong>${fmtSigned(mtxVal, 2)}%</strong>）與微台（<strong>${fmtSigned(tmfVal, 2)}%</strong>）散戶同步大舉放空，一旦有利多點火，極容易觸發「軋空急彈」`;
         } else if (mtxVal >= 15 || tmfVal >= 20) {
-          retailDesc = `小台（<strong>${fmtSigned(mtxVal, 2)}%</strong>）與微台（<strong>${fmtSigned(tmfVal, 2)}%</strong>）散戶偏多部位偏高，散戶擁擠追多下須慎防急回洗盤`;
+          retailDesc = `小台（<strong>${fmtSigned(mtxVal, 2)}%</strong>）與微台（<strong>${fmtSigned(tmfVal, 2)}%</strong>）散戶偏多部位過於擁擠，車太重開不動，須慎防下殺洗盤`;
         } else {
-          retailDesc = `小台散戶多空比為 <strong>${fmtSigned(mtxVal, 2)}%</strong>、微台為 <strong>${fmtSigned(tmfVal, 2)}%</strong>，整體散戶期貨部位尚稱均衡`;
+          retailDesc = `小台散戶多空比為 <strong>${fmtSigned(mtxVal, 2)}%</strong>、微台為 <strong>${fmtSigned(tmfVal, 2)}%</strong>，散戶期貨部位尚稱均衡`;
         }
 
         let usTechNote = "";
@@ -884,11 +922,11 @@
           const sp = q.sox.pct;
           const ap = q.tsm ? q.tsm.pct : 0;
           if (sp <= -1.0 || ap <= -1.0) {
-            usTechNote = `；搭配美股費半（<strong>${fmtSigned(sp, 2)}%</strong>）與台積電 ADR（<strong>${fmtSigned(ap, 2)}%</strong>）偏弱，短線不易直接點火軋空。`;
+            usTechNote = `；搭配美股費半（<strong>${fmtSigned(sp, 2)}%</strong>）與台積電 ADR（<strong>${fmtSigned(ap, 2)}%</strong>）仍在下跌，在美股科技股止跌翻紅前，台股短線不容易直接發動軋空反攻。`;
           } else if (sp >= 1.0 && ap >= 1.0) {
-            usTechNote = `；搭配美股費半（<strong>${fmtSigned(sp, 2)}%</strong>）與台積電 ADR（<strong>${fmtSigned(ap, 2)}%</strong>）走強，外部科技股順風有利多方表現。`;
+            usTechNote = `；搭配美股費半（<strong>${fmtSigned(sp, 2)}%</strong>）與台積電 ADR（<strong>${fmtSigned(ap, 2)}%</strong>）走強，外部科技股順風有助台股開高反彈。`;
           } else {
-            usTechNote = `；美股費半（<strong>${fmtSigned(sp, 2)}%</strong>）表現平穩，外盤干擾有限。`;
+            usTechNote = `；美股費半（<strong>${fmtSigned(sp, 2)}%</strong>）走勢平穩，外盤干擾有限。`;
           }
         } else {
           usTechNote = "。";
@@ -896,7 +934,7 @@
 
         let ffutDesc = "";
         if (ffutVal < -30000 && ffut5d > 0) {
-          ffutDesc = `；外資大台淨未平倉雖仍維持 <strong>${fmtSignedInt(ffutVal)} 口</strong>高水位避險空單，但近 5 日已小幅回補 <strong>${fmtSignedInt(ffut5d)} 口</strong>${usTechNote}`;
+          ffutDesc = `；外資大台淨未平倉雖仍握有 <strong>${fmtSignedInt(ffutVal)} 口</strong>高水位避險空單，但近 5 日已小幅回補 <strong>${fmtSignedInt(ffut5d)} 口</strong>${usTechNote}`;
         } else if (ffutVal < -30000 && ffut5d <= 0) {
           ffutDesc = `；外資大台淨未平倉高達 <strong>${fmtSignedInt(ffutVal)} 口</strong>，且近 5 日再增空 <strong>${fmtSignedInt(ffut5d)} 口</strong>，法人期貨避險與偏空壓力同步加重${usTechNote}`;
         } else if (ffutVal >= 0 && ffut5d >= 0) {
@@ -906,31 +944,30 @@
         } else {
           ffutDesc = `；外資大台淨未平倉為 <strong>${fmtSignedInt(ffutVal)} 口</strong>（近 5 日 <strong>${fmtSignedInt(ffut5d)} 口</strong>），處於中性避險區間${usTechNote}`;
         }
-        bullets.push(`<strong>期貨籌碼與美股連動：</strong>${retailDesc}${ffutDesc}`);
+        bullets.push(`<strong>期貨籌碼與美股連動（短線容易反彈還是續跌？）：</strong>${retailDesc}${ffutDesc}`);
       }
 
-      // 6. Options P/C Ratio & Historical Percentile + Settlement Filter
+      // 6. 選擇權莊家防線（下方守不守得住？）
       if (pcrIt) {
         const pcrVal = parseNum(pcrIt.value);
         const prVal = pcrPrIt ? parseNum(pcrPrIt.value) : Number(pcrIt.pr || 50);
-        const rangeTxt = pcrPrIt && pcrPrIt.delta ? `（${pcrPrIt.delta}）` : "";
 
         let settleFilter = "";
         if (cal.bdays_monthly !== undefined && cal.bdays_monthly <= 2) {
-          settleFilter = `（註：距 ${cal.next_monthly_settle} 台指期月結算僅 ${cal.bdays_monthly} 日，部位含轉倉避險效應）`;
+          settleFilter = `（提醒：距 ${cal.next_monthly_settle} 台指期月結算僅 ${cal.bdays_monthly} 日，部位包含轉倉避險效應）`;
         } else if (cal.bdays_weekly !== undefined && cal.bdays_weekly <= 1) {
-          settleFilter = `（註：距 ${cal.next_weekly_settle} 週選擇權結算僅 ${cal.bdays_weekly} 日）`;
+          settleFilter = `（提醒：距 ${cal.next_weekly_settle} 週選擇權結算僅 ${cal.bdays_weekly} 日）`;
         }
 
         let optDesc = "";
         if (pcrVal < 90) {
-          optDesc = `選擇權未平倉 P/C 比降至 <strong>${pcrVal.toFixed(2)}%</strong>（跌破 90% 支撐分水嶺），近 60 日歷史百分位僅 <strong>PR ${prVal.toFixed(1)}</strong>${rangeTxt}，顯示莊家賣權下檔防線大幅撤守，上方反壓轉重${settleFilter}。`;
+          optDesc = `選擇權未平倉 P/C 比降至 <strong>${pcrVal.toFixed(2)}%</strong>（跌破 90% 支撐警戒線，近 60 日百分位僅 <strong>PR ${prVal.toFixed(1)}</strong>），代表莊家原本設在下方護盤的賣權防線已經撤守，下檔支撐轉弱、上方反彈壓力變重${settleFilter}。`;
         } else if (pcrVal < 110) {
-          optDesc = `選擇權未平倉 P/C 比為 <strong>${pcrVal.toFixed(2)}%</strong>（歷史百分位 <strong>PR ${prVal.toFixed(1)}</strong>${rangeTxt}），處於 90%～110% 多空拉鋸區間，下檔支撐力道尚待進一步轉強${settleFilter}。`;
+          optDesc = `選擇權未平倉 P/C 比為 <strong>${pcrVal.toFixed(2)}%</strong>（近 60 日百分位 <strong>PR ${prVal.toFixed(1)}</strong>），處於 90%～110% 多空拉鋸區間，下檔有一定支撐但還不夠強${settleFilter}。`;
         } else {
-          optDesc = `選擇權未平倉 P/C 比達 <strong>${pcrVal.toFixed(2)}%</strong>（高於 110% 強勢支撐線，歷史百分位 <strong>PR ${prVal.toFixed(1)}</strong>${rangeTxt}），賣權莊家下檔護盤防線厚實，有利盤勢偏多發展${settleFilter}。`;
+          optDesc = `選擇權未平倉 P/C 比達 <strong>${pcrVal.toFixed(2)}%</strong>（高於 110% 強勢支撐線，近 60 日百分位 <strong>PR ${prVal.toFixed(1)}</strong>），代表莊家在下方設了厚實的護盤防線，大盤跌破支撐的機率較低、有利偏多發展${settleFilter}。`;
         }
-        bullets.push(`<strong>選擇權防線與結算時程：</strong>${optDesc}`);
+        bullets.push(`<strong>選擇權莊家防線（下方守不守得住？）：</strong>${optDesc}`);
       }
 
       return `
