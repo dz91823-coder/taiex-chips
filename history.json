@@ -1560,11 +1560,11 @@
     "sbl_chg_5d_pct": -2.28
   },
   {
-    "spot_today": -70.3,
-    "sbl_bal_k": 17607499.0,
-    "sbl_change_k": -46926.0,
-    "margin_bal": 4292.0,
-    "margin_chg_1d": 1.05,
+    "spot_today": -64.6,
+    "sbl_bal_k": 17577204.0,
+    "sbl_change_k": -30295.0,
+    "margin_bal": 4334.03,
+    "margin_chg_1d": 42.03,
     "mgn_source": "FINMIND_TOTAL",
     "retail_ratio": 5.2,
     "mtx_retail_ratio": -11.17,
@@ -1577,10 +1577,10 @@
     "pc_oi_ratio": 54.83,
     "date": "2026-12-10",
     "taiex": 38880.12,
-    "margin_maint": 158.66,
+    "margin_maint": 161.28,
     "maint_source": "上市個股加權精算",
-    "inst_spot_5d": -1218.8,
-    "margin_chg_20d": -19.55,
-    "sbl_chg_5d_pct": -1.81
+    "inst_spot_5d": -1213.1,
+    "margin_chg_20d": -18.76,
+    "sbl_chg_5d_pct": -1.98
   }
 ]
