@@ -3,433 +3,883 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>台股籌碼氣象儀</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>臺股籌碼氣象儀｜盤後多空量化儀表板</title>
   <style>
     :root {
-      --bg: #0b1120; --card: #131c31; --card-sub: #19243e; --border: #243252;
-      --text: #f1f5f9; --muted: #94a3b8;
-      --green: #10b981; --yellow: #f59e0b; --red: #ef4444; --blue: #38bdf8;
+      --bg: #0b1120;
+      --card: #131c31;
+      --card-inner: #19243d;
+      --card-hover: #1e2b47;
+      --border: #24324f;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --yellow: #f59e0b;
+      --yellow-bg: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --blue: #38bdf8;
+      --accent: #60a5fa;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
-      background: var(--bg); color: var(--text); line-height: 1.5;
-      padding: 16px; max-width: 1024px; margin: 0 auto;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      line-height: 1.55;
+      padding: 16px 14px 36px;
+      -webkit-font-smoothing: antialiased;
     }
-    header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 14px; flex-wrap: wrap; gap: 8px;
-    }
-    h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.5px; }
-    .meta { font-size: 0.8rem; color: var(--muted); }
-    .hero {
-      background: linear-gradient(145deg, #16223d, #0f172a);
-      border: 1px solid var(--border); border-radius: 16px;
-      padding: 18px; margin-bottom: 14px;
-    }
-    .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 1.15rem; font-weight: 800; padding: 6px 14px;
-      border-radius: 999px; background: rgba(255,255,255,0.08);
-    }
-    .hero-title { font-size: 1.05rem; font-weight: 700; margin-top: 10px; }
-    .hero-desc { font-size: 0.88rem; color: var(--muted); margin-top: 4px; }
-    .gauges {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px;
-    }
-    .gauge-box {
-      background: rgba(11, 17, 32, 0.65); border: 1px solid var(--border);
-      border-radius: 12px; padding: 12px;
-    }
-    .gauge-label { font-size: 0.78rem; color: var(--muted); display: flex; justify-content: space-between; }
-    .gauge-val { font-size: 1.5rem; font-weight: 800; margin: 4px 0 6px; }
-    .bar-bg { height: 8px; border-radius: 99px; background: #1e293b; overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
 
-    /* 投顧級盤勢深度報告卡片 */
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .title-group h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+    }
+
+    .meta-line {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .refresh-btn {
+      background: var(--card-inner);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    .refresh-btn:active {
+      background: var(--card-hover);
+    }
+
+    /* Hero Status & Scores */
+    .hero-card {
+      background: linear-gradient(145deg, #152038 0%, #10182b 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .span-tag {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .hero-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .hero-summary {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .score-box {
+      background: rgba(11, 17, 32, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+    }
+
+    .score-label {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .score-num {
+      font-size: 24px;
+      font-weight: 800;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-num span {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--dim);
+      margin-left: 2px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 7px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    /* Alerts */
+    .alerts-box {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .alerts-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fca5a5;
+      margin-bottom: 6px;
+      letter-spacing: 0.4px;
+    }
+
+    .alerts-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .alerts-list li {
+      font-size: 12.5px;
+      color: #fecaca;
+      padding-left: 14px;
+      position: relative;
+    }
+
+    .alerts-list li::before {
+      content: "•";
+      position: absolute;
+      left: 2px;
+      color: var(--red);
+      font-weight: bold;
+    }
+
+    /* Playbook / Analysis Report */
     .report-card {
-      background: linear-gradient(160deg, #131e36, #0d1526);
-      border: 1px solid #2e436e; border-radius: 16px;
-      padding: 16px 18px; margin-bottom: 14px;
+      background: var(--card);
+      border: 1px solid #2b3c5e;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
     }
-    .report-header {
-      display: flex; align-items: center; gap: 8px;
-      font-size: 0.82rem; font-weight: 700; color: var(--blue);
-      letter-spacing: 0.5px; margin-bottom: 6px;
-    }
-    .report-headline {
-      font-size: 1.02rem; font-weight: 800; color: #f8fafc;
-      padding-bottom: 12px; margin-bottom: 12px;
-      border-bottom: 1px solid var(--border); line-height: 1.45;
-    }
-    .scenario-box {
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;
-    }
-    .scenario-tag {
-      font-size: 0.88rem; font-weight: 800; color: #38bdf8; margin-bottom: 4px;
-    }
-    .scenario-desc {
-      font-size: 0.84rem; color: #e2e8f0; line-height: 1.6;
-    }
-    .report-sec + .report-sec { margin-top: 12px; }
-    .report-sec-title {
-      font-size: 0.88rem; font-weight: 700; color: #7dd3fc;
-      margin-bottom: 5px;
-    }
-    .report-sec-body {
-      font-size: 0.86rem; color: #cbd5e1; line-height: 1.68;
-    }
-    .report-bullets {
-      padding-left: 18px; font-size: 0.86rem; color: #cbd5e1; line-height: 1.68;
-    }
-    .report-bullets li + li { margin-top: 6px; }
-    .hl-pos { color: var(--green); font-weight: 700; }
-    .hl-neg { color: #f87171; font-weight: 700; }
-    .hl-warn { color: var(--yellow); font-weight: 700; }
 
-    .alerts {
-      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45);
-      color: #fecaca; border-radius: 12px; padding: 12px 14px;
-      margin-bottom: 14px; font-size: 0.86rem; display: none;
+    .report-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
     }
-    .alerts.show { display: block; }
-    .alerts div + div { margin-top: 4px; }
-    .grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+
+    .report-header h2 {
+      font-size: 15px;
+      font-weight: 800;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
-    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+
+    .report-stance {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 8px;
+    }
+
+    .stance-bull {
+      background: var(--green-bg);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .stance-rebound {
+      background: var(--yellow-bg);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .stance-bear {
+      background: var(--red-bg);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .report-lead {
+      font-size: 13.5px;
+      color: #e2e8f0;
+      line-height: 1.65;
+      margin-bottom: 12px;
+      background: rgba(11, 17, 32, 0.45);
+      padding: 10px 12px;
+      border-radius: 10px;
+      border-left: 3px solid var(--accent);
+    }
+
+    .report-bullets {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .report-bullets li {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.6;
+      padding-left: 14px;
+      position: relative;
+    }
+
+    .report-bullets li::before {
+      content: "▪";
+      position: absolute;
+      left: 0;
+      top: 0;
+      color: var(--accent);
+    }
+
+    .report-bullets strong {
+      color: #f8fafc;
+      font-weight: 700;
+    }
+
+    /* Dimension Sections */
     .dim-card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
     }
-    .dim-head {
-      display: flex; justify-content: space-between; align-items: center;
-      padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border);
+
+    .dim-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 11px;
     }
-    .dim-title { font-size: 0.95rem; font-weight: 700; }
-    .dim-weight { font-size: 0.75rem; color: var(--muted); background: var(--card-sub); padding: 2px 8px; border-radius: 6px; }
-    .item {
-      padding: 10px; border-radius: 10px; background: var(--card-sub);
-      margin-bottom: 8px; cursor: pointer; border: 1px solid transparent;
+
+    .dim-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #f8fafc;
     }
-    .item:last-child { margin-bottom: 0; }
-    .item:hover { border-color: #3b4f7a; }
-    .item-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .item-name { font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; gap: 7px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-    .dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
-    .dot.yellow { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
-    .dot.red { background: var(--red); box-shadow: 0 0 8px var(--red); }
-    .item-right { text-align: right; }
-    .item-val { font-size: 0.96rem; font-weight: 700; }
-    .item-delta { font-size: 0.73rem; color: var(--muted); }
-    .detail {
-      display: none; margin-top: 10px; padding-top: 10px;
-      border-top: 1px dashed var(--border); font-size: 0.8rem; color: var(--muted);
+
+    .dim-weight {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 2px 9px;
+      border-radius: 8px;
     }
-    .item.open .detail { display: block; }
-    .detail-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--text); }
-    .spark { width: 100%; height: 52px; margin: 8px 0; display: block; }
-    .explain-box {
-      background: rgba(11, 17, 32, 0.55); border: 1px solid var(--border);
-      border-radius: 8px; padding: 9px 10px; line-height: 1.55;
+
+    .items-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
-    .explain-row + .explain-row { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(36, 50, 82, 0.6); }
-    .tag {
-      display: inline-block; font-size: 0.72rem; font-weight: 700;
-      padding: 1px 6px; border-radius: 4px; margin-right: 5px;
-      background: rgba(56, 189, 248, 0.15); color: var(--blue);
+
+    .item-box {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 13px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
     }
-    .tag.guide { background: rgba(16, 185, 129, 0.15); color: var(--green); }
-    .explain-text { color: #cbd5e1; }
-    .footer-tip { text-align: center; font-size: 0.75rem; color: var(--muted); margin-top: 16px; }
+
+    .item-box:hover {
+      background: var(--card-hover);
+      border-color: #33476e;
+    }
+
+    .item-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-green {
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
+    }
+
+    .dot-yellow {
+      background: var(--yellow);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+    }
+
+    .dot-red {
+      background: var(--red);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+    }
+
+    .item-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.35;
+    }
+
+    .item-right {
+      text-align: right;
+      flex-shrink: 0;
+      max-width: 58%;
+    }
+
+    .item-value {
+      font-size: 17px;
+      font-weight: 800;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+
+    .item-delta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 3px;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    /* Expandable Detail Drawer */
+    .item-detail {
+      display: none;
+      margin-top: 11px;
+      padding-top: 11px;
+      border-top: 1px dashed #2e4063;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+
+    .item-box.open .item-detail {
+      display: block;
+    }
+
+    .spark-wrap {
+      background: rgba(11, 17, 32, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      margin-bottom: 9px;
+    }
+
+    .spark-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .detail-row {
+      margin-bottom: 6px;
+      line-height: 1.55;
+    }
+
+    .detail-row span {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .hint-tap {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--dim);
+      margin: 6px 0 14px;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--dim);
+      margin-top: 12px;
+    }
+
+    .loading, .error-msg {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>台股籌碼氣象儀</h1>
-    <div class="meta" id="meta">資料載入中...</div>
-  </header>
-
-  <section class="hero" id="hero">
-    <div class="hero-top">
-      <div class="badge" id="status-badge">⏳ 讀取中</div>
-      <div class="meta" id="chart-hint">點擊任一指標可展開 60 日走勢與判讀說明</div>
-    </div>
-    <div class="hero-title" id="status-title">正在同步最新籌碼數據...</div>
-    <div class="hero-desc" id="status-summary"></div>
-
-    <div class="gauges">
-      <div class="gauge-box">
-        <div class="gauge-label"><span>多空動能（方向）</span><span>0空 ↔ 100多</span></div>
-        <div class="gauge-val" id="bull-val">--</div>
-        <div class="bar-bg"><div class="bar-fill" id="bull-bar" style="width:50%;background:var(--green)"></div></div>
+  <div class="container">
+    <div class="header">
+      <div class="title-group">
+        <h1>臺股籌碼氣象儀</h1>
+        <div class="meta-line" id="metaLine">載入最新盤後數據中...</div>
       </div>
-      <div class="gauge-box">
-        <div class="gauge-label"><span>市場溫度（位階）</span><span>0冰點 ↔ 100過熱</span></div>
-        <div class="gauge-val" id="temp-val">--</div>
-        <div class="bar-bg"><div class="bar-fill" id="temp-bar" style="width:50%;background:var(--yellow)"></div></div>
-      </div>
+      <button class="refresh-btn" onclick="loadDashboard(true)">↻ 重新整理</button>
     </div>
-  </section>
 
-  <div class="alerts" id="alerts"></div>
+    <div id="app">
+      <div class="loading">正在同步證交所與期交所最新籌碼資料...</div>
+    </div>
 
-  <!-- 投顧級盤勢深度報告區塊 -->
-  <section class="report-card" id="report-card" style="display:none;"></section>
-
-  <main class="grid" id="grid"></main>
-  <div class="footer-tip">每個交易日 22:30 自動更新證交所與期交所公開數據</div>
+    <div class="footer">每個交易日 22:30 自動更新證交所與期交所公開數據</div>
+  </div>
 
   <script>
     function parseNum(str) {
-      if (!str) return 0;
-      const m = String(str).replace(/,/g, "").match(/[+-]?\d+(\.\d+)?/);
+      if (str === null || str === undefined) return 0;
+      const cleaned = String(str).replace(/,/g, "");
+      const m = cleaned.match(/[+-]?\d+(?:\.\d+)?/);
       return m ? parseFloat(m[0]) : 0;
     }
 
-    function parseAfter(str, keyword) {
-      if (!str) return 0;
-      const s = String(str).replace(/,/g, "");
-      const idx = keyword ? s.indexOf(keyword) : 0;
-      const sub = idx >= 0 ? s.slice(idx + keyword.length) : s;
-      const m = sub.match(/[+-]?\d+(\.\d+)?/);
-      return m ? parseFloat(m[0]) : 0;
+    function fmtSigned(num, dec = 2, unit = "") {
+      const sign = num > 0 ? "+" : "";
+      return sign + num.toLocaleString("en-US", {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
+      }) + unit;
     }
 
-    function buildAdvisoryReport(d) {
-      const dims = d.dimensions || [];
-      const getItem = (di, ii) => (dims[di] && dims[di].items && dims[di].items[ii]) || {};
+    function fmtSignedInt(num, unit = "") {
+      const n = Math.round(num);
+      const sign = n > 0 ? "+" : "";
+      return sign + n.toLocaleString("en-US") + unit;
+    }
 
-      const spotIt = getItem(0, 0);
-      const sblIt = getItem(0, 1);
-      const maintIt = getItem(1, 0);
-      const retIt = getItem(2, 0);
-      const ffutIt = getItem(2, 1);
-      const top10It = getItem(2, 2);
-      const pcrIt = getItem(3, 0);
-      const optvIt = getItem(3, 1);
+    function findItem(dimensions, keywords) {
+      for (const dim of dimensions || []) {
+        for (const it of dim.items || []) {
+          const lbl = it.label || "";
+          if (keywords.every(k => lbl.includes(k))) {
+            return it;
+          }
+        }
+      }
+      return null;
+    }
 
-      const spot5d = parseNum(spotIt.value);
-      const sblChg = parseNum(sblIt.value);
-      const maintVal = parseNum(maintIt.value);
-      const maintD3 = parseAfter(maintIt.delta, "近3日");
-      const retVal = parseNum(retIt.value);
-      const ffutVal = parseNum(ffutIt.value);
-      const ffutD3 = parseAfter(ffutIt.delta, "近3日");
-      const pcrVal = parseNum(pcrIt.value);
-      const optvVal = parseNum(optvIt.value);
+    function buildSparklineSVG(series, light) {
+      if (!Array.isArray(series) || series.length < 2) return "";
+      const w = 560;
+      const h = 64;
+      const pad = 6;
+      const minV = Math.min(...series);
+      const maxV = Math.max(...series);
+      const span = maxV - minV || 1;
 
-      const sumText = (d.status && d.status.summary) || "";
-      const maPart = sumText.split("。")[0] || `近 ${d.sample_days || 60} 個交易日統計`;
-      const isBelowMa = maPart.includes("乖離 -");
-      const key = (d.status && d.status.key) || "headwind";
+      const pts = series.map((v, idx) => {
+        const x = pad + (idx / (series.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - minV) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
 
-      // 1. 標題與核心劇本定調（拆解訊號打架的矛盾）
-      let headline = "【盤後籌碼深度報告】";
-      let scenarioTag = "";
-      let scenarioDesc = "";
-
-      const shortCovering = (sblChg <= -10000 || ffutD3 >= 2000);
-      const retailCrowdedLong = (retVal >= 15 || maintD3 <= -3.5);
-
-      if (key === "freezing" || maintVal < 145) {
-        headline += "融資維持率逼近追繳線，恐慌賣壓宣洩靜待落底";
-        scenarioTag = "🧊 今日劇本：恐慌超跌落底劇本（斷頭賣壓集中宣洩）";
-        scenarioDesc = "大盤融資維持率跌破追繳警戒線，市場進入非理性殺盤尾聲。此時忌追殺低點，靜待借券與外資期貨連續回補確認止跌。";
-      } else if (shortCovering && retailCrowdedLong) {
-        headline += "法人空單減壓與散戶逆勢接刀並存，提防雙巴震盪洗盤";
-        scenarioTag = "⚔️ 今日劇本：雙巴震盪洗盤劇本（法人空單減壓 ＋ 散戶多單未清）";
-        scenarioDesc = "看似利多與利空打架，實則反映「舊空單獲利了結（借券回補）、但散戶接刀浮額未洗淨（微台偏多、莊家 P/C 防線退守）」。此結構極易走出「急殺 → 暴力反彈 → 遇壓再回測」的雙巴盤，反彈先看技術性修正而非 V 轉。";
-      } else if ((key === "rebound" || d.bull_score >= 52) && retVal <= -10) {
-        headline += "法人回補轉強搭配散戶逆勢追空，醞釀軋空反彈動能";
-        scenarioTag = "🚀 今日劇本：軋空反彈劇本（法人期權回補 ＋ 散戶追空提供燃料）";
-        scenarioDesc = "微台與小台散戶大舉偏空，而法人衍生品與借券同步回補，籌碼面已具備軋空條件；若在月線之下則先以跌深反彈視之，站穩月線將轉為波段攻勢。";
-      } else if (key === "overheated" || d.temp_score >= 72) {
-        headline += "多頭架構延續但槓桿溫度過熱，慎防高檔獲利鎖利震盪";
-        scenarioTag = "⚠️ 今日劇本：高檔過熱震盪劇本（多頭趨勢仍在 ＋ 散戶槓桿偏熱）";
-        scenarioDesc = "市場溫度進入高檔警戒區，融資與散戶追價情緒偏高，盤中容易出現急洗籌碼的劇烈震盪，操作上宜守不追高。";
-      } else if (key === "tailwind" || (d.bull_score >= 52 && !isBelowMa)) {
-        headline += "指數站穩月線且法人期權偏多支撐，多頭格局健康延續";
-        scenarioTag = "🌊 今日劇本：順勢推升劇本（價量站穩月線 ＋ 法人期權同步偏多）";
-        scenarioDesc = "價格趨勢與高權重期權籌碼方向一致，且散戶未過度擁擠追價，屬於籌碼結構最乾淨的順風格局。";
-      } else {
-        headline += isBelowMa
-          ? "大盤跌破月線負乖離擴大，法人調節下短線防守為先"
-          : "法人期權動能轉弱，高檔震盪格局宜控管部位風險";
-        scenarioTag = "🩸 今日劇本：主跌段尋底劇本（法人期權偏空調節 ＋ 下檔防線退守）";
-        scenarioDesc = "大盤價格受制於月線反壓，且占 65% 權重的期權衍生品偏空防守，下檔保護傘縮小，策略以降低槓桿與保留現金為主。";
+      const stroke = light === "green" ? "#10b981" : (light === "red" ? "#ef4444" : "#f59e0b");
+      let zeroLine = "";
+      if (minV < 0 && maxV > 0) {
+        const zy = h - pad - ((0 - minV) / span) * (h - pad * 2);
+        zeroLine = `<line x1="${pad}" y1="${zy.toFixed(1)}" x2="${w - pad}" y2="${zy.toFixed(1)}" stroke="#334155" stroke-dasharray="4 4" stroke-width="1"/>`;
       }
 
-      // 2. 第一段：盤勢總評與技術位階（三步判讀第一步：大方向定調）
-      let sec1 = `最新盤後數據顯示，${maPart}。`;
-      if (isBelowMa) {
-        sec1 += `指數處於月線之下，短中期均線轉為蓋頭反壓，整體多空動能評分為 <span class="hl-neg">${d.bull_score} 分</span>（期權衍生品占 65% 權重）。`;
+      const lastPt = pts.split(" ").pop().split(",");
+      return `
+        <div class="spark-wrap">
+          <div class="spark-meta">
+            <span>近 ${series.length} 日走勢</span>
+            <span>區間 ${minV.toLocaleString()} ~ ${maxV.toLocaleString()}</span>
+          </div>
+          <svg viewBox="0 0 ${w} ${h}" width="100%" height="58" preserveAspectRatio="none">
+            ${zeroLine}
+            <polyline fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+            <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="3.6" fill="${stroke}" />
+          </svg>
+        </div>
+      `;
+    }
+
+    function generateAnalysisReport(data) {
+      const dims = data.dimensions || [];
+      const status = data.status || {};
+      const bull = Number(data.bull_score || 0);
+      const temp = Number(data.temp_score || 0);
+
+      const spotIt = findItem(dims, ["外資", "投信"]);
+      const sblIt = findItem(dims, ["借券"]);
+      const maintIt = findItem(dims, ["維持率"]);
+      const mgnIt = findItem(dims, ["融資餘額"]);
+      const mtxIt = findItem(dims, ["小台"]);
+      const tmfIt = findItem(dims, ["微台"]);
+      const ffutIt = findItem(dims, ["外資大台"]);
+      const pcrIt = findItem(dims, ["未平倉", "P/C 比"]) || findItem(dims, ["未平倉 P/C 比"]);
+      const pcrPrIt = findItem(dims, ["百分位"]);
+
+      // 1. Stance & Lead Playbook
+      let stanceText = "逆風偏空・防守優先";
+      let stanceClass = "stance-bear";
+      let leadText = "";
+
+      if (status.key === "freezing") {
+        stanceText = "恐慌冰點・靜待落底";
+        stanceClass = "stance-rebound";
+        leadText = `多空總分 ${bull} 分、市場溫度降至 ${temp} 度冰點區，短線恐慌賣壓正在宣洩中，操作上先保留現金、靜待法人現貨止賣與借券回補訊號浮現。`;
+      } else if (status.key === "rebound") {
+        stanceText = "月線之下・籌碼背離";
+        stanceClass = "stance-rebound";
+        leadText = `大盤指數仍壓在月線之下、技術面尚未翻多，不宜重壓抄底；但籌碼總分已回升至 ${bull} 分，空單回補或散戶追空使下檔支撐轉強，慎防空單遭急彈軋空。`;
+      } else if (status.key === "overheated") {
+        stanceText = "多頭延續・高檔控槓桿";
+        stanceClass = "stance-rebound";
+        leadText = `大盤站穩月線且多空總分達 ${bull} 分，惟市場溫度升至 ${temp} 度高檔過熱區，避免過度追價與滿倉槓桿，提防高檔急回洗盤。`;
+      } else if (status.key === "tailwind") {
+        stanceText = "順風健康・偏多操作";
+        stanceClass = "stance-bull";
+        leadText = `大盤站穩月線且籌碼多空總分達 ${bull} 分（溫度 ${temp} 度適中），法人現貨與期權結構同步偏多支撐，順勢偏多操作即可。`;
       } else {
-        sec1 += `價格維持在月線支撐之上，整體多空動能評分為 <span class="hl-pos">${d.bull_score} 分</span>（期權衍生品占 65% 權重）。`;
+        stanceText = "逆風偏空・防守優先";
+        stanceClass = "stance-bear";
+        leadText = `目前多空總分僅 ${bull} 分、籌碼結構偏弱，法人現貨與選擇權支撐同步退守，短線空方慣性仍在，操作上以降低槓桿、反彈調節為主，不宜貿然重壓抄底。`;
       }
-      if (d.temp_score <= 32) {
-        sec1 += `市場溫度降至 <span class="hl-warn">${d.temp_score}°</span> 偏冷區間，短線波動率顯著放大，下檔雖接近超賣但仍須防範急殺慣性。`;
-      } else if (d.temp_score >= 72) {
-        sec1 += `市場溫度升至 <span class="hl-neg">${d.temp_score}°</span> 高檔警戒區，須提防高檔多殺多洗盤。`;
-      } else {
-        sec1 += `市場溫度落在 <span class="hl-pos">${d.temp_score}°</span> 中性區間。`;
+
+      const bullets = [];
+
+      // 2. Spot & SBL
+      if (spotIt && sblIt) {
+        const spot5d = parseNum(spotIt.value);
+        const spot1d = parseNum(spotIt.delta);
+        const sblPct = parseNum(sblIt.value);
+        const sblDeltaClean = (sblIt.delta || "").replace(/^近5日\s*/, "");
+
+        let spotDesc = "";
+        if (spot5d >= 0 && spot1d >= 0) {
+          spotDesc = `外資與投信近 5 日累計買超 <strong>${fmtSigned(spot5d, 1)} 億</strong>（今日買超 <strong>${fmtSigned(spot1d, 1)} 億</strong>），大資金現貨買盤穩健推進`;
+        } else if (spot5d < 0 && spot1d <= -300) {
+          spotDesc = `外資與投信近 5 日累計賣超 <strong>${fmtSigned(spot5d, 1)} 億</strong>（今日單日重手提款 <strong>${fmtSigned(spot1d, 1)} 億</strong>），現貨賣壓沉重`;
+        } else if (spot5d < 0) {
+          spotDesc = `外資與投信近 5 日累計賣超 <strong>${fmtSigned(spot5d, 1)} 億</strong>（今日 <strong>${fmtSigned(spot1d, 1)} 億</strong>），現貨仍處調節格局`;
+        } else {
+          spotDesc = `外資與投信近 5 日累計 <strong>${fmtSigned(spot5d, 1)} 億</strong>，但今日轉為賣超 <strong>${fmtSigned(spot1d, 1)} 億</strong>，短線買盤力道受阻`;
+        }
+
+        let sblDesc = "";
+        if (sblPct < 0) {
+          sblDesc = `；不過借券賣出餘額近 5 日減少 <strong>${fmtSigned(sblPct, 2)}%</strong>（${sblDeltaClean}），顯示部分機構空單已逢低買回還券，非全面無差別放空。`;
+        } else if (sblPct > 0) {
+          sblDesc = `；同時借券賣出餘額近 5 日增加 <strong>${fmtSigned(sblPct, 2)}%</strong>（${sblDeltaClean}），法人借券放空庫存同步墊高，增添上方賣壓。`;
+        } else {
+          sblDesc = `；借券賣出餘額近 5 日變動 <strong>0.00%</strong>（${sblDeltaClean}），空單庫存持平觀望。`;
+        }
+        bullets.push(`<strong>現貨與借券：</strong>${spotDesc}${sblDesc}`);
       }
 
-      // 3. 第二段：四大象限籌碼交叉解讀（三步判讀第二步：區分「減壓訊號」與「清洗訊號」）
-      const b1 = spot5d < 0 && sblChg < 0
-        ? `外資與投信近 5 日現貨累計賣超 <span class="hl-neg">${spotIt.value}</span>（${spotIt.delta}），現貨提款壓力未除；但借券賣出餘額單日大減 <span class="hl-pos">${sblIt.value}</span>，代表空方資金趁急跌<strong>「舊空單獲利了結還券（減壓訊號）」</strong>，並非反手大舉做多，能緩和跌勢並醞釀反彈，但尚未扭轉空方趨勢。`
-        : spot5d >= 0 && sblChg <= 0
-        ? `外資與投信近 5 日累計買超 <span class="hl-pos">${spotIt.value}</span>（${spotIt.delta}），且借券賣出餘額日減 <span class="hl-pos">${sblIt.value}</span>，現貨買盤與空單還券同步偏多。`
-        : `外資與投信近 5 日累計 <span class="${spot5d >= 0 ? 'hl-pos' : 'hl-neg'}">${spotIt.value}</span>（${spotIt.delta}），借券賣出餘額日變動 <span class="${sblChg <= 0 ? 'hl-pos' : 'hl-neg'}">${sblIt.value}</span>，持續追蹤現貨資金調節力道。`;
+      // 3. Margin Maintenance (Level vs 3D Slope) & 20D Growth
+      if (maintIt && mgnIt) {
+        const maintVal = parseNum(maintIt.value);
+        const d3Match = (maintIt.delta || "").match(/近3日\s*([+-]?\d+(?:\.\d+)?)/);
+        const d3Maint = d3Match ? parseFloat(d3Match[1]) : 0;
 
-      const b2 = retVal >= 15
-        ? `大盤融資維持率為 <span class="hl-warn">${maintIt.value}</span>（${maintIt.delta}），且小微台散戶多空比高達 <span class="hl-neg">${retIt.value}</span>，顯示散戶仍在逆勢作多接刀，<strong>「多方浮額尚未清洗乾淨（清洗訊號）」</strong>，主力拉抬幫散戶解套的意願低，反彈遇壓易再回測。`
-        : retVal <= -15
-        ? `大盤融資維持率為 ${maintIt.value}（${maintIt.delta}），而小微台散戶多空比降至 <span class="hl-pos">${retIt.value}</span>，散戶偏空避險情緒濃厚，有利於累積後續軋空燃料。`
-        : `大盤融資維持率為 ${maintIt.value}（${maintIt.delta}），小微台散戶多空比為 ${retIt.value}，槓桿與散戶部位維持中性水位。`;
+        let maintDesc = "";
+        if (maintVal < 120) {
+          maintDesc = `大盤融資維持率已跌破 120% 法定追繳門檻（目前僅 <strong>${maintVal.toFixed(2)}%</strong>，近 3 日 <strong>${fmtSigned(d3Maint, 2)}%</strong>），全市場面臨斷頭追繳賣壓，務必嚴控槓桿`;
+        } else if (maintVal < 148) {
+          maintDesc = `大盤融資維持率已跌破 148% 警戒線（目前 <strong>${maintVal.toFixed(2)}%</strong>，近 3 日 <strong>${fmtSigned(d3Maint, 2)}%</strong>），融資安全墊偏薄，須留意個股追繳賣壓擴散`;
+        } else if (d3Maint <= -4.0) {
+          maintDesc = `大盤融資維持率目前為 <strong>${maintVal.toFixed(2)}%</strong>，整體水位仍守在 148% 警戒線與 120% 追繳門檻之上，但受近 3 日急跌 <strong>${fmtSigned(d3Maint, 2)}%</strong> 影響，散戶安全墊正快速縮水`;
+        } else if (d3Maint <= -2.0) {
+          maintDesc = `大盤融資維持率為 <strong>${maintVal.toFixed(2)}%</strong>，整體水位尚屬安全，惟近 3 日回落 <strong>${fmtSigned(d3Maint, 2)}%</strong>，槓桿緩衝略為收斂`;
+        } else {
+          maintDesc = `大盤融資維持率維持在 <strong>${maintVal.toFixed(2)}%</strong>（近 3 日 <strong>${fmtSigned(d3Maint, 2)}%</strong>），整體融資帳戶安全墊穩健`;
+        }
 
-      const b3 = `外資大台淨未平倉為 <span class="${ffutVal >= 0 ? 'hl-pos' : 'hl-warn'}">${ffutIt.value}</span>（十大特定法人 ${top10It.value}）；選擇權未平倉 P/C 比為 <span class="${pcrVal >= 100 ? 'hl-pos' : 'hl-neg'}">${pcrIt.value}</span>，外資加自營選擇權淨契約金額為 <span class="${optvVal >= 0 ? 'hl-pos' : 'hl-neg'}">${optvIt.value}</span>${pcrVal < 90 ? "。P/C 比跌破 90% 顯示莊家因波動率飆升而撤退避險，下檔賣權支撐防線退守，短線尾部風險仍高。" : "，反映法人在衍生品市場的實質多空佈局方向。"}`;
+        const mgn20d = parseNum(mgnIt.value);
+        const mgnDetailMatch = (mgnIt.delta || "").match(/（([^）]+)）/);
+        const mgnComp = mgnDetailMatch ? `（${mgnDetailMatch[1]}）` : "";
 
-      // 4. 第三段：實戰策略與選擇權建議 Delta 區間（三步判讀第三步：對應操作調整）
-      let deltaGuide = "";
-      if (pcrVal < 90 || d.temp_score <= 32 || d.temp_score >= 75 || isBelowMa) {
-        deltaGuide = `目前處於「${isBelowMa ? "月線反壓" : "高波動"}${pcrVal < 90 ? "＋P/C 比低於 90% 防線退守" : ""}」環境，單日刷洗幅度大，選擇權賣方或價差策略建議收斂至<span class="hl-warn">保守防禦區間（目標 Delta 約 0.15）</span>並拉寬保護翼，寧可少收權利金也避免硬扛急殺風險。`;
-      } else if (d.bull_score >= 58 && pcrVal >= 110 && d.temp_score >= 35 && d.temp_score <= 68) {
-        deltaGuide = `目前大盤站穩月線且 P/C 比支撐厚實，波動秩序穩定，選擇權策略可依紀律採用<span class="hl-pos">順風積極區間（目標 Delta 約 0.20）</span>佈局。`;
-      } else {
-        deltaGuide = `目前多空與波動度處於中性震盪區間，選擇權策略建議採用<span class="hl-pos">穩健中性區間（目標 Delta 約 0.18）</span>執行，並嚴設移動停損。`;
+        let mgnDesc = "";
+        if (mgn20d >= 5.0) {
+          mgnDesc = `；且近 20 日融資餘額增速衝高至 <strong>${fmtSigned(mgn20d, 2)}%</strong>${mgnComp}，散戶追價或攤平接刀速度過快，籌碼趨於凌亂。`;
+        } else if (mgn20d > 0) {
+          mgnDesc = `；近 20 日融資餘額溫和增加 <strong>${fmtSigned(mgn20d, 2)}%</strong>${mgnComp}，槓桿擴張尚在可控範圍。`;
+        } else {
+          mgnDesc = `；所幸近 20 日融資餘額增速為 <strong>${fmtSigned(mgn20d, 2)}%</strong>${mgnComp}，融資呈現收斂降溫，尚未出現散戶失控暴衝接刀的現象。`;
+        }
+        bullets.push(`<strong>信用與槓桿：</strong>${maintDesc}${mgnDesc}`);
       }
 
-      let spotAction = "";
-      if (isBelowMa || key === "headwind" || key === "freezing") {
-        spotAction = `借券回補代表進入超賣區、不宜恐慌殺低，但散戶多單尚未洗淨前切忌重壓摸底；逢低承接請嚴格執行<strong>定額分批</strong>紀律，保留銀彈待「微台散戶多空比明顯降溫」或「指數站回短期均線」再放大部位。`;
-      } else if (key === "rebound") {
-        spotAction = `價格仍在月線之下屬跌深反彈格局，切勿過度追價，逢反彈靠近均線反壓時宜檢視持股並汰弱留強。`;
-      } else if (key === "overheated") {
-        spotAction = `多頭趨勢延續但市場溫度偏熱，現貨持股可續抱但不再追高加碼，靜待量縮拉回再行承接。`;
-      } else {
-        spotAction = `價量與法人期權結構同步偏多，維持既有分批與波段操作節奏即可，持續觀察溫度計是否進入過熱區。`;
+      // 4. Futures (MTX vs TMF + Foreign TX)
+      if (mtxIt && tmfIt && ffutIt) {
+        const mtxVal = parseNum(mtxIt.value);
+        const tmfVal = parseNum(tmfIt.value);
+        const ffutVal = parseNum(ffutIt.value);
+        const ffut5dMatch = (ffutIt.delta || "").match(/近5日\s*([+-]?[\d,]+)/);
+        const ffut5d = ffut5dMatch ? parseNum(ffut5dMatch[1]) : 0;
+
+        let retailDesc = "";
+        if (mtxVal < -5 && tmfVal > 10) {
+          retailDesc = `期貨散戶出現明顯分歧——小台散戶多空比為 <strong>${fmtSigned(mtxVal, 2)}%</strong> 偏空操作，但微台散戶多空比高達 <strong>${fmtSigned(tmfVal, 2)}%</strong>，小額散戶逆勢重倉作多容易成為短線下殺洗盤的負擔`;
+        } else if (mtxVal > 5 && tmfVal < -10) {
+          retailDesc = `期貨散戶呈現分歧——小台散戶多空比為 <strong>${fmtSigned(mtxVal, 2)}%</strong> 偏多，而微台散戶多空比為 <strong>${fmtSigned(tmfVal, 2)}%</strong> 偏空，整體方向互相抵銷`;
+        } else if (mtxVal <= -10 && tmfVal <= -10) {
+          retailDesc = `小台（<strong>${fmtSigned(mtxVal, 2)}%</strong>）與微台（<strong>${fmtSigned(tmfVal, 2)}%</strong>）散戶同步大舉放空，形成高度一致的反指標軋空燃料，有利下檔支撐`;
+        } else if (mtxVal >= 15 || tmfVal >= 20) {
+          retailDesc = `小台（<strong>${fmtSigned(mtxVal, 2)}%</strong>）與微台（<strong>${fmtSigned(tmfVal, 2)}%</strong>）散戶偏多部位偏高，散戶擁擠追多下須慎防急回洗盤`;
+        } else {
+          retailDesc = `小台散戶多空比為 <strong>${fmtSigned(mtxVal, 2)}%</strong>、微台為 <strong>${fmtSigned(tmfVal, 2)}%</strong>，整體散戶期貨部位尚稱均衡`;
+        }
+
+        let ffutDesc = "";
+        if (ffutVal < -30000 && ffut5d > 0) {
+          ffutDesc = `；外資大台淨未平倉雖仍維持 <strong>${fmtSignedInt(ffutVal)} 口</strong>高水位避險空單，但近 5 日已小幅回補 <strong>${fmtSignedInt(ffut5d)} 口</strong>，觀察後續回補力道是否延續。`;
+        } else if (ffutVal < -30000 && ffut5d <= 0) {
+          ffutDesc = `；外資大台淨未平倉高達 <strong>${fmtSignedInt(ffutVal)} 口</strong>，且近 5 日再增空 <strong>${fmtSignedInt(ffut5d)} 口</strong>，法人期貨避險與偏空壓力同步加重。`;
+        } else if (ffutVal >= 0 && ffut5d >= 0) {
+          ffutDesc = `；外資大台維持 <strong>${fmtSignedInt(ffutVal)} 口</strong>淨多單且近 5 日加碼 <strong>${fmtSignedInt(ffut5d)} 口</strong>，期貨籌碼偏多定錨。`;
+        } else if (ffutVal >= 0 && ffut5d < 0) {
+          ffutDesc = `；外資大台雖為 <strong>${fmtSignedInt(ffutVal)} 口</strong>淨多單，但近 5 日減碼 <strong>${fmtSignedInt(ffut5d)} 口</strong>，多方力道略有收斂。`;
+        } else {
+          ffutDesc = `；外資大台淨未平倉為 <strong>${fmtSignedInt(ffutVal)} 口</strong>（近 5 日 <strong>${fmtSignedInt(ffut5d)} 口</strong>），處於中性避險區間。`;
+        }
+        bullets.push(`<strong>期貨籌碼：</strong>${retailDesc}${ffutDesc}`);
+      }
+
+      // 5. Options P/C Ratio & Historical Percentile
+      if (pcrIt) {
+        const pcrVal = parseNum(pcrIt.value);
+        const prVal = pcrPrIt ? parseNum(pcrPrIt.value) : Number(pcrIt.pr || 50);
+        const rangeTxt = pcrPrIt && pcrPrIt.delta ? `（${pcrPrIt.delta}）` : "";
+
+        let optDesc = "";
+        if (pcrVal < 90) {
+          optDesc = `選擇權未平倉 P/C 比降至 <strong>${pcrVal.toFixed(2)}%</strong>（跌破 90% 支撐分水嶺），近 60 日歷史百分位僅 <strong>PR ${prVal.toFixed(1)}</strong>${rangeTxt}，顯示莊家賣權下檔防線大幅撤守，上方反壓轉重。`;
+        } else if (pcrVal < 110) {
+          optDesc = `選擇權未平倉 P/C 比為 <strong>${pcrVal.toFixed(2)}%</strong>（歷史百分位 <strong>PR ${prVal.toFixed(1)}</strong>${rangeTxt}），處於 90%～110% 多空拉鋸區間，下檔支撐力道尚待進一步轉強。`;
+        } else {
+          optDesc = `選擇權未平倉 P/C 比達 <strong>${pcrVal.toFixed(2)}%</strong>（高於 110% 強勢支撐線，歷史百分位 <strong>PR ${prVal.toFixed(1)}</strong>${rangeTxt}），賣權莊家下檔護盤防線厚實，有利盤勢偏多發展。`;
+        }
+        bullets.push(`<strong>選擇權防線：</strong>${optDesc}`);
       }
 
       return `
-        <div class="report-header">📑 投顧級盤勢深度分析報告（三步收斂判讀）</div>
-        <div class="report-headline">${headline}</div>
-        <div class="scenario-box">
-          <div class="scenario-tag">${scenarioTag}</div>
-          <div class="scenario-desc">${scenarioDesc}</div>
-        </div>
-        <div class="report-sec">
-          <div class="report-sec-title">一、盤勢總評與大方向定調</div>
-          <div class="report-sec-body">${sec1}</div>
-        </div>
-        <div class="report-sec">
-          <div class="report-sec-title">二、四象限籌碼交叉解讀（減壓訊號 vs. 清洗訊號）</div>
+        <div class="report-card">
+          <div class="report-header">
+            <h2>📋 今日劇本與籌碼解讀</h2>
+            <span class="report-stance ${stanceClass}">${stanceText}</span>
+          </div>
+          <div class="report-lead">${leadText}</div>
           <ul class="report-bullets">
-            <li><strong>現貨與借券：</strong>${b1}</li>
-            <li><strong>信用與散戶：</strong>${b2}</li>
-            <li><strong>期權莊家防線：</strong>${b3}</li>
-          </ul>
-        </div>
-        <div class="report-sec">
-          <div class="report-sec-title">三、實戰操作與選擇權 Delta 風控建議</div>
-          <ul class="report-bullets">
-            <li><strong>現貨與槓桿部位：</strong>${spotAction}</li>
-            <li><strong>選擇權策略風控：</strong>${deltaGuide}</li>
+            ${bullets.map(b => `<li>${b}</li>`).join("")}
           </ul>
         </div>
       `;
     }
 
-    function buildSparkline(arr) {
-      if (!arr || arr.length < 2) return "";
-      const min = Math.min(...arr), max = Math.max(...arr);
-      const span = (max - min) || 1;
-      const pts = arr.map((v, i) => {
-        const x = (i / (arr.length - 1)) * 300;
-        const y = 46 - ((v - min) / span) * 40;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      }).join(" ");
-      return `<svg class="spark" viewBox="0 0 300 52" preserveAspectRatio="none">
-        <polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${pts}" />
-      </svg>`;
-    }
+    function renderDashboard(data) {
+      const meta = document.getElementById("metaLine");
+      meta.textContent = `資料日期 ${data.trade_date || "-"} ｜ 更新時間 ${data.updated_at || "-"}`;
 
-    async function init() {
-      try {
-        const res = await fetch(`./data.json?t=${Date.now()}`);
-        if (!res.ok) throw new Error("尚未產生 data.json");
-        const d = await res.json();
+      const bull = Number(data.bull_score || 0);
+      const temp = Number(data.temp_score || 0);
+      const bullColor = bull >= 60 ? "#10b981" : (bull <= 45 ? "#ef4444" : "#f59e0b");
+      const tempColor = temp >= 72 ? "#ef4444" : (temp <= 28 ? "#38bdf8" : "#f59e0b");
 
-        document.getElementById("meta").textContent = `資料日期：${d.trade_date}（更新：${d.updated_at}）`;
-        document.getElementById("status-badge").textContent = d.status.badge;
-        document.getElementById("status-title").textContent = d.status.title;
-        document.getElementById("status-summary").textContent = d.status.summary;
+      const status = data.status || {};
+      const alerts = Array.isArray(data.alerts) ? data.alerts : [];
+      const dimensions = Array.isArray(data.dimensions) ? data.dimensions : [];
 
-        document.getElementById("bull-val").textContent = `${d.bull_score} 分`;
-        const bullBar = document.getElementById("bull-bar");
-        bullBar.style.width = `${d.bull_score}%`;
-        bullBar.style.background = d.bull_score >= 52 ? "var(--green)" : "var(--red)";
+      const alertsHTML = alerts.length > 0 ? `
+        <div class="alerts-box">
+          <div class="alerts-title">⚠️ 盤後異常訊號提醒</div>
+          <ul class="alerts-list">
+            ${alerts.map(a => `<li>${a}</li>`).join("")}
+          </ul>
+        </div>
+      ` : "";
 
-        document.getElementById("temp-val").textContent = `${d.temp_score}°`;
-        const tempBar = document.getElementById("temp-bar");
-        tempBar.style.width = `${d.temp_score}%`;
-        tempBar.style.background = d.temp_score >= 72 ? "var(--red)" : (d.temp_score <= 28 ? "var(--blue)" : "var(--yellow)");
+      const reportHTML = generateAnalysisReport(data);
 
-        const alertBox = document.getElementById("alerts");
-        if (d.alerts && d.alerts.length) {
-          alertBox.innerHTML = d.alerts.map(a => `<div>⚠️ ${a}</div>`).join("");
-          alertBox.classList.add("show");
-        }
-
-        const reportCard = document.getElementById("report-card");
-        reportCard.innerHTML = buildAdvisoryReport(d);
-        reportCard.style.display = "block";
-
-        const spanText = d.chart_span || `近 ${d.sample_days || 60} 個交易日`;
-        const grid = document.getElementById("grid");
-        grid.innerHTML = d.dimensions.map(dim => `
-          <section class="dim-card">
-            <div class="dim-head">
-              <div class="dim-title">${dim.name}</div>
-              <div class="dim-weight">權重 ${dim.weight}</div>
-            </div>
-            ${dim.items.map(it => `
-              <div class="item" onclick="this.classList.toggle('open')">
-                <div class="item-row">
-                  <div class="item-name"><span class="dot ${it.light}"></span>${it.label}</div>
-                  <div class="item-right">
-                    <div class="item-val">${it.value}</div>
-                    <div class="item-delta">${it.delta}</div>
-                  </div>
+      const dimsHTML = dimensions.map((dim, dIdx) => {
+        const itemsHTML = (dim.items || []).map((it, iIdx) => {
+          const light = it.light || "yellow";
+          const spark = buildSparklineSVG(it.series, light);
+          return `
+            <div class="item-box" onclick="this.classList.toggle('open')">
+              <div class="item-main">
+                <div class="item-left">
+                  <span class="dot dot-${light}"></span>
+                  <div class="item-label">${it.label || ""}</div>
                 </div>
-                <div class="detail">
-                  <div class="detail-head">
-                    <span>歷史百分位：<strong>PR ${it.pr}</strong></span>
-                    <span>${spanText}</span>
-                  </div>
-                  ${buildSparkline(it.series)}
-                  <div class="explain-box">
-                    ${it.meaning ? `
-                      <div class="explain-row"><span class="tag">指標含義</span><span class="explain-text">${it.meaning}</span></div>
-                      <div class="explain-row"><span class="tag guide">實戰判讀</span><span class="explain-text">${it.guide}</span></div>
-                    ` : `<div class="explain-text">${it.desc || ""}</div>`}
-                  </div>
+                <div class="item-right">
+                  <div class="item-value">${it.value || "-"}</div>
+                  <div class="item-delta">${it.delta || ""}</div>
                 </div>
               </div>
-            `).join("")}
-          </section>
-        `).join("");
+              <div class="item-detail">
+                ${spark}
+                <div class="detail-row"><span>指標定義：</span>${it.meaning || ""}</div>
+                <div class="detail-row"><span>判讀指南：</span>${it.guide || ""}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="dim-card">
+            <div class="dim-header">
+              <div class="dim-title">${dim.name || ""}</div>
+              <div class="dim-weight">權重 ${dim.weight || ""}</div>
+            </div>
+            <div class="items-stack">
+              ${itemsHTML}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("app").innerHTML = `
+        <div class="hero-card">
+          <div class="hero-top">
+            <div class="status-badge">${status.badge || "📊 盤後觀測"}</div>
+            <div class="span-tag">${data.chart_span || ""}</div>
+          </div>
+          <div class="hero-title">${status.title || ""}</div>
+          <div class="hero-summary">${status.summary || ""}</div>
+          <div class="score-grid">
+            <div class="score-box">
+              <div class="score-label">
+                <span>籌碼多空總分</span>
+                <span>52 分多空線</span>
+              </div>
+              <div class="score-num" style="color:${bullColor}">${bull}<span>/ 100</span></div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${Math.min(100, Math.max(0, bull))}%;background:${bullColor}"></div>
+              </div>
+            </div>
+            <div class="score-box">
+              <div class="score-label">
+                <span>市場槓桿溫度</span>
+                <span>28 冰點 / 72 過熱</span>
+              </div>
+              <div class="score-num" style="color:${tempColor}">${temp}<span>°</span></div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${Math.min(100, Math.max(0, temp))}%;background:${tempColor}"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${alertsHTML}
+        ${reportHTML}
+        <div class="hint-tap">點擊任一指標卡片可展開近 60 日走勢圖與判讀說明</div>
+        ${dimsHTML}
+      `;
+    }
+
+    async function loadDashboard(isManual = false) {
+      const btn = document.querySelector(".refresh-btn");
+      if (isManual && btn) btn.textContent = "同步中...";
+      try {
+        const res = await fetch("./data.json?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        renderDashboard(data);
       } catch (err) {
-        document.getElementById("status-badge").textContent = "🛠️ 等待首次抓檔";
-        document.getElementById("status-title").textContent = "請先至 GitHub Actions 手動執行一次抓檔";
-        document.getElementById("status-summary").textContent = "執行完成並產生 data.json 後，重新整理此頁面即可顯示完整儀表板。";
+        document.getElementById("app").innerHTML = `
+          <div class="error-msg">
+            讀取 data.json 失敗（${err.message}），請確認 GitHub Actions 已完成最新資料寫入後再點重新整理。
+          </div>
+        `;
+      } finally {
+        if (btn) btn.textContent = "↻ 重新整理";
       }
     }
-    init();
+
+    loadDashboard(false);
   </script>
 </body>
 </html>
