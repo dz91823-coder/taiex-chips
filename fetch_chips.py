@@ -208,7 +208,7 @@ def calc_exact_twse_maint(ymd="", known_mgn_yi=0.0):
                 lots = to_num(r.get("MarginPurchaseTodayBalance") or r.get("margin_purchase_today_balance"))
                 if code and lots > 0:
                     margin_lots[code] = lots
-            if margin_total_k <= 0 and 1000.0 <= known_mgn_yi <= 4650.0:
+            if margin_total_k <= 0 and known_mgn_yi > 0:
                 margin_total_k = known_mgn_yi * 1e5
         except Exception:
             pass
@@ -270,7 +270,7 @@ def calc_exact_twse_maint(ymd="", known_mgn_yi=0.0):
     mv_k = sum(lots * close_map[c] for c, lots in margin_lots.items() if close_map.get(c, 0.0) > 0)
     if mv_k > 0:
         ratio = round((mv_k / margin_total_k) * 100, 2)
-        if 100.0 <= ratio <= 260.0:
+        if ratio > 0:
             return ratio, d_iso, "上市個股加權精算"
 
     return None, "", ""
@@ -346,10 +346,10 @@ def get_twse_daily(ymd="", need_spot=True, need_mgn=True, need_sbl=True):
                 for r in t.get("data", []):
                     if "融資金額" in str(r[0]):
                         pb, cb = norm_mgn_yi(r[4]), norm_mgn_yi(r[5])
-                        if 1000.0 <= cb <= 4650.0:
+                        if cb > 0:
                             out["margin_bal"] = cb
                             out["mgn_source"] = "TWSE"
-                            if 1000.0 <= pb <= 4650.0:
+                            if pb > 0:
                                 out["margin_chg_1d"] = round(cb - pb, 1)
         except Exception:
             pass
@@ -404,11 +404,11 @@ def _extract_oi_pcr_from_row(r):
         elif "open_interest" in kl and "ratio" in kl:
             oi_ratio = to_num(v)
     if p_oi > 0 and c_oi > 0:
-        return round((p_oi / c_oi) * 100.0, 1)
+        return round((p_oi / c_oi) * 100.0, 2)
     if oi_ratio > 0:
         if oi_ratio < 5.0:
             oi_ratio *= 100.0
-        return round(oi_ratio, 1)
+        return round(oi_ratio, 2)
     return 0.0
 
 
@@ -481,7 +481,7 @@ def get_taifex_finmind(start_dt, end_dt):
         if not d:
             continue
         pcr_v = _extract_oi_pcr_from_row(r)
-        if 75.0 <= pcr_v <= 240.0:
+        if pcr_v > 0:
             ed(d)["pc_oi_ratio"] = pcr_v
 
     missing_pcr_days = [d for d in fmap.keys() if "pc_oi_ratio" not in ed(d)]
@@ -500,8 +500,8 @@ def get_taifex_finmind(start_dt, end_dt):
             cur_p = nxt_p + timedelta(days=1)
         for d, v in pcr_map.items():
             if v["c"] > 0 and v["p"] > 0 and "pc_oi_ratio" not in ed(d):
-                val = round((v["p"] / v["c"]) * 100.0, 1)
-                if 75.0 <= val <= 240.0:
+                val = round((v["p"] / v["c"]) * 100.0, 2)
+                if val > 0:
                     ed(d)["pc_oi_ratio"] = val
 
     return by_d
@@ -525,8 +525,8 @@ def _fetch_taifex_pcr_fallback(start_dt, end_dt, by_d):
                 for r in rd:
                     if len(r) > max(di, pi):
                         d, v = norm_date(r[di]), to_num(r[pi])
-                        if d and 75.0 <= v <= 240.0 and "pc_oi_ratio" not in by_d.setdefault(d, {}):
-                            by_d[d]["pc_oi_ratio"] = round(v, 1)
+                        if d and v > 0 and "pc_oi_ratio" not in by_d.setdefault(d, {}):
+                            by_d[d]["pc_oi_ratio"] = round(v, 2)
         except Exception:
             pass
         cur = nxt + timedelta(days=1)
@@ -544,9 +544,8 @@ def is_valid_twse_mgn(rec_or_val):
     if isinstance(rec_or_val, dict):
         v = to_num(rec_or_val.get("margin_bal"))
         src = rec_or_val.get("mgn_source", "")
-        return src == "TWSE" and 1000.0 <= v <= 4650.0
-    v = to_num(rec_or_val)
-    return 1000.0 <= v <= 4650.0
+        return src == "TWSE" and v > 0
+    return to_num(rec_or_val) > 0
 
 
 def backfill_60(emap=None):
@@ -594,7 +593,7 @@ def backfill_60(emap=None):
     exact_m = {}
     for d in days[-5:]:
         old_rec = emap.get(d, {})
-        if old_rec.get("maint_source") == "上市個股加權精算" and to_num(old_rec.get("margin_maint")) > 100:
+        if old_rec.get("maint_source") == "上市個股加權精算" and to_num(old_rec.get("margin_maint")) > 0:
             exact_m[d] = to_num(old_rec["margin_maint"])
             continue
         km = tw_hist.get(d, {}).get("margin_bal", 0.0) or to_num(old_rec.get("margin_bal"))
@@ -615,11 +614,11 @@ def backfill_60(emap=None):
     for i in range(anchor_idx, 0, -1):
         ci, pi = tmap.get(days[i], 22000.0), tmap.get(days[i - 1], 22000.0)
         ratio = (ci / pi) if pi > 0 else 1.0
-        mseries[days[i - 1]] = round(clamp(mseries[days[i]] / ratio, 120.0, 220.0), 2)
+        mseries[days[i - 1]] = round(mseries[days[i]] / ratio, 2)
     for i in range(anchor_idx, len(days) - 1):
         ci, ni = tmap.get(days[i], 22000.0), tmap.get(days[i + 1], 22000.0)
         ratio = (ni / ci) if ci > 0 else 1.0
-        mseries[days[i + 1]] = round(clamp(mseries[days[i]] * ratio, 120.0, 220.0), 2)
+        mseries[days[i + 1]] = round(mseries[days[i]] * ratio, 2)
     for d, em in exact_m.items():
         mseries[d] = em
 
@@ -654,7 +653,7 @@ def backfill_60(emap=None):
         "tmf_net_retail": 0.0,
         "tmf_tot_oi": 0.0,
         "foreign_fut_oi": -25000.0,
-        "pc_oi_ratio": 105.0
+        "pc_oi_ratio": 100.0
     }
     tf_keys = (
         "retail_ratio", "mtx_retail_ratio", "tmf_retail_ratio",
@@ -715,8 +714,8 @@ def main():
     v_tmf_oi = sum(1 for x in history[-15:] if to_num(x.get("tmf_tot_oi")) > 0)
     v_sbl_bal = sum(1 for x in history[-15:] if to_num(x.get("sbl_bal_k")) > 0)
     bad_mgn = sum(1 for x in history[-30:] if not is_valid_twse_mgn(x))
-    bad_pcr = sum(1 for x in history[-20:] if to_num(x.get("pc_oi_ratio")) < 80.0)
-    distinct_pcr = len(set(round(to_num(x.get("pc_oi_ratio")), 1) for x in history[-15:] if to_num(x.get("pc_oi_ratio")) >= 80.0))
+    bad_pcr = sum(1 for x in history[-20:] if to_num(x.get("pc_oi_ratio")) <= 0)
+    stale_pcr = len(set(round(to_num(x.get("pc_oi_ratio")), 2) for x in history[-5:])) < 4
     v_exact_m = sum(1 for x in history[-4:] if x.get("maint_source") == "上市個股加權精算")
 
     need_rebuild = (
@@ -728,7 +727,7 @@ def main():
         or v_sbl_bal < 10
         or bad_mgn > 0
         or bad_pcr > 0
-        or distinct_pcr < 5
+        or stale_pcr
         or v_exact_m < 2
     )
     if need_rebuild:
@@ -823,7 +822,7 @@ def main():
     sbl_5d_pct_s = [to_num(x.get("sbl_chg_5d_pct")) for x in history]
     mchg_s = [to_num(x.get("margin_chg_20d")) for x in history]
     ret_s = [to_num(x.get("retail_ratio")) for x in history]
-    pcr_s = [to_num(x.get("pc_oi_ratio")) or 105.0 for x in history]
+    pcr_s = [to_num(x.get("pc_oi_ratio")) or 100.0 for x in history]
 
     pr_spot = calc_pr(spot_5d_s, spot_5d_s[-1])
     pr_sbl = calc_pr(sbl_5d_pct_s, sbl_5d_pct_s[-1])
@@ -934,6 +933,13 @@ def main():
         + "（總餘額 " + fmt_p(cur_sbl_k / 10000.0, 1, " 萬張") + "）"
     )
 
+    prev_pcr = pcr_s[-2] if len(pcr_s) >= 2 else pcr_s[-1]
+    d1_pcr = round(pcr_s[-1] - prev_pcr, 2)
+    pcr_win = pcr_s[-60:]
+    min_pcr = min(pcr_win) if pcr_win else pcr_s[-1]
+    max_pcr = max(pcr_win) if pcr_win else pcr_s[-1]
+    pcr_pr_series = [calc_pr(pcr_s[: i + 1], pcr_s[i]) for i in range(max(0, len(pcr_s) - 60), len(pcr_s))]
+
     alerts = []
     if cur_maint < 145:
         alerts.append("大盤融資維持率降至 " + fmt_p(cur_maint, 2, "%") + "（低於 145% 追繳警戒線）")
@@ -945,7 +951,7 @@ def main():
         d_txt = "極端作多" if tmf_ret > 0 else "極端作空"
         alerts.append("微台散戶多空比達 " + fmt_s(tmf_ret, 1, "%") + "（" + d_txt + "反指標訊號）")
     if pcr_s[-1] < 90:
-        alerts.append("選擇權未平倉 P/C 比跌破 90%（目前 " + fmt_p(pcr_s[-1], 1, "%") + "，下檔支撐轉弱）")
+        alerts.append("選擇權未平倉 P/C 比跌破 90%（目前 " + fmt_p(pcr_s[-1], 2, "%") + "，下檔支撐轉弱）")
 
     chart_hist = history[-60:]
     span_label = chart_hist[0]["date"] + " ~ " + chart_hist[-1]["date"] + "（共 " + str(len(chart_hist)) + " 交易日）"
@@ -1045,14 +1051,24 @@ def main():
                 "weight": "25%",
                 "items": [
                     {
-                        "label": "未平倉P/C比及歷史百分位",
-                        "value": fmt_p(pcr_s[-1], 1, "%"),
-                        "delta": "歷史百分位 PR " + fmt_p(pr_pcr, 1) + "（大於 110% 支撐偏強）",
+                        "label": "選擇權未平倉 P/C 比",
+                        "value": fmt_p(pcr_s[-1], 2, "%"),
+                        "delta": "較前日 " + fmt_s(d1_pcr, 2, "%") + "（大於 110% 支撐偏強）",
                         "light": light(pr_pcr),
                         "pr": pr_pcr,
-                        "meaning": "臺指選擇權全市場「賣權未平倉量 ÷ 買權未平倉量」及近 60 交易日歷史百分位（PR）。Put 越多代表莊家下方支撐防線越厚。",
-                        "guide": "大於 110%~120% 且 PR 偏高代表下檔支撐強勁；跌破 90%~100% 代表下檔防線鬆動、上方壓力轉重。",
+                        "meaning": "臺指選擇權全市場「賣權未平倉量 ÷ 買權未平倉量」的百分比。因莊家多以賣方收租為主，Put 越多代表下方支撐防線越厚。",
+                        "guide": "大於 110%~120% 代表下檔支撐強勁、盤勢偏多；跌破 90%~100% 代表下檔防線鬆動、上方壓力轉重。",
                         "series": pcr_s[-60:]
+                    },
+                    {
+                        "label": "未平倉 P/C 比歷史百分位",
+                        "value": "PR " + fmt_p(pr_pcr, 1),
+                        "delta": "近60日區間 " + fmt_p(min_pcr, 2, "%") + " ~ " + fmt_p(max_pcr, 2, "%"),
+                        "light": light(pr_pcr),
+                        "pr": pr_pcr,
+                        "meaning": "當日未平倉 P/C 比在近 60 個交易日歷史序列中所處的相對位置百分位（PR 越高代表支撐越強、越低代表防線越弱）。",
+                        "guide": "PR 大於 70 代表下檔賣權支撐處於近一季強勢區；PR 跌破 30 代表賣權防線退守至近一季低檔警戒區。",
+                        "series": pcr_pr_series
                     }
                 ]
             }
