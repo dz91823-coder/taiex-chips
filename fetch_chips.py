@@ -17,7 +17,7 @@ FINMIND_TOKEN = os.environ.get(
 )
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36",
     "Accept": "application/json, text/csv, */*",
     "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
     "Referer": "https://www.twse.com.tw/"
@@ -146,8 +146,8 @@ def calc_pr(series, cur):
     return round(((less + 0.5 * eq) / len(series)) * 100, 1)
 
 
-def calc_3d_diffs(series):
-    return [series[i] - series[max(0, i - 3)] for i in range(len(series))]
+def calc_nd_diffs(series, n=5):
+    return [series[i] - series[max(0, i - n)] for i in range(len(series))]
 
 
 def find_col(headers, must, exc=None):
@@ -159,14 +159,6 @@ def find_col(headers, must, exc=None):
     return -1
 
 
-def find_col_any(headers, groups, exc=None):
-    for g in groups:
-        idx = find_col(headers, g, exc)
-        if idx >= 0:
-            return idx
-    return -1
-
-
 def calc_exact_twse_maint(ymd="", known_mgn_yi=0.0):
     q = ("&date=" + ymd) if ymd else ""
     d_iso = norm_date(ymd) if ymd else ""
@@ -174,7 +166,8 @@ def calc_exact_twse_maint(ymd="", known_mgn_yi=0.0):
     margin_lots = {}
 
     try:
-        mgn = fetch_json("https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&selectType=ALL" + q, timeout=18)
+        url = "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&selectType=ALL" + q
+        mgn = fetch_json(url, timeout=18)
         if mgn.get("date"):
             d_iso = norm_date(mgn["date"])
         for t in mgn.get("tables", []):
@@ -210,12 +203,11 @@ def calc_exact_twse_maint(ymd="", known_mgn_yi=0.0):
     if (margin_total_k <= 0 or not margin_lots) and d_iso:
         try:
             fm_stocks = finmind_fetch("TaiwanStockMarginPurchaseShortSale", d_iso, d_iso)
-            if fm_stocks:
-                for r in fm_stocks:
-                    code = str(r.get("stock_id", "")).strip()
-                    lots = to_num(r.get("MarginPurchaseTodayBalance") or r.get("margin_purchase_today_balance"))
-                    if code and lots > 0:
-                        margin_lots[code] = lots
+            for r in fm_stocks:
+                code = str(r.get("stock_id", "")).strip()
+                lots = to_num(r.get("MarginPurchaseTodayBalance") or r.get("margin_purchase_today_balance"))
+                if code and lots > 0:
+                    margin_lots[code] = lots
             if margin_total_k <= 0:
                 if known_mgn_yi > 0:
                     margin_total_k = known_mgn_yi * 1e5
@@ -253,7 +245,8 @@ def calc_exact_twse_maint(ymd="", known_mgn_yi=0.0):
 
     if not close_map:
         try:
-            mi = fetch_json("https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&type=ALLBUT0999" + q, timeout=20)
+            url = "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&type=ALLBUT0999" + q
+            mi = fetch_json(url, timeout=20)
             for t in mi.get("tables", []):
                 flds = t.get("fields", [])
                 ci = find_col(flds, ["證券代號"])
@@ -355,52 +348,57 @@ def get_twse_finmind_bulk(start_dt, end_dt):
     return by_d
 
 
-def get_twse_daily(ymd=""):
+def get_twse_daily(ymd="", need_spot=True, need_mgn=True, need_sbl=True):
     q = ("&date=" + ymd) if ymd else ""
     out = {}
-    try:
-        bfi = fetch_json("https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json" + q)
-        fn, itn = 0.0, 0.0
-        for r in bfi.get("data", []):
-            diff = to_num(r[3]) / 1e8
-            if "外資" in str(r[0]):
-                fn += diff
-            elif "投信" in str(r[0]):
-                itn += diff
-        if bfi.get("data"):
-            out["spot_today"] = round(fn + itn, 1)
-            if bfi.get("date"):
-                out["date"] = norm_date(bfi["date"])
-    except Exception:
-        pass
+    if need_spot:
+        try:
+            bfi = fetch_json("https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json" + q)
+            fn, itn = 0.0, 0.0
+            for r in bfi.get("data", []):
+                diff = to_num(r[3]) / 1e8
+                if "外資" in str(r[0]):
+                    fn += diff
+                elif "投信" in str(r[0]):
+                    itn += diff
+            if bfi.get("data"):
+                out["spot_today"] = round(fn + itn, 1)
+                if bfi.get("date"):
+                    out["date"] = norm_date(bfi["date"])
+        except Exception:
+            pass
 
-    try:
-        mgn = fetch_json("https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&selectType=MS" + q)
-        for t in mgn.get("tables", []):
-            for r in t.get("data", []):
-                if "融資金額" in str(r[0]):
-                    pb, cb = norm_mgn_yi(r[4]), norm_mgn_yi(r[5])
-                    if cb > 0:
-                        out["margin_bal"] = cb
-                        if pb > 0:
-                            out["margin_chg_1d"] = round(cb - pb, 1)
-    except Exception:
-        pass
+    if need_mgn:
+        try:
+            url = "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&selectType=MS" + q
+            mgn = fetch_json(url)
+            for t in mgn.get("tables", []):
+                for r in t.get("data", []):
+                    if "融資金額" in str(r[0]):
+                        pb, cb = norm_mgn_yi(r[4]), norm_mgn_yi(r[5])
+                        if cb > 0:
+                            out["margin_bal"] = cb
+                            if pb > 0:
+                                out["margin_chg_1d"] = round(cb - pb, 1)
+        except Exception:
+            pass
 
-    try:
-        sbl = fetch_json("https://www.twse.com.tw/rwd/zh/marginTrading/TWT93U?response=json" + q)
-        fields, rows = sbl.get("fields", []), sbl.get("data", [])
-        if rows:
-            last = rows[-1]
-            pi = find_col(fields, ["借券賣出", "前日", "餘額"])
-            ci = find_col(fields, ["借券賣出", "餘額"], ["前日"])
-            if pi == -1 or ci == -1:
-                pi, ci = (8, 12) if len(last) >= 13 else (2, 6)
-            ps, cs = to_num(last[pi]) / 1000.0, to_num(last[ci]) / 1000.0
-            if cs > 0:
-                out["sbl_change_k"] = round(cs - ps, 0)
-    except Exception:
-        pass
+    if need_sbl:
+        try:
+            sbl = fetch_json("https://www.twse.com.tw/rwd/zh/marginTrading/TWT93U?response=json" + q)
+            fields, rows = sbl.get("fields", []), sbl.get("data", [])
+            if rows:
+                last = rows[-1]
+                pi = find_col(fields, ["借券賣出", "前日", "餘額"])
+                ci = find_col(fields, ["借券賣出", "餘額"], ["前日"])
+                if pi == -1 or ci == -1:
+                    pi, ci = (8, 12) if len(last) >= 13 else (2, 6)
+                ps, cs = to_num(last[pi]) / 1000.0, to_num(last[ci]) / 1000.0
+                if cs > 0:
+                    out["sbl_bal_k"] = round(cs, 0)
+                    out["sbl_change_k"] = round(cs - ps, 0)
+        except Exception:
+            pass
     return out
 
 
@@ -436,7 +434,9 @@ def get_taifex_finmind(start_dt, end_dt):
             if not d:
                 continue
             inv = str(r.get("institutional_investors", "")).strip()
-            net = to_num(r.get("long_open_interest_balance_volume")) - to_num(r.get("short_open_interest_balance_volume"))
+            l_vol = to_num(r.get("long_open_interest_balance_volume"))
+            s_vol = to_num(r.get("short_open_interest_balance_volume"))
+            net = l_vol - s_vol
             rec = fmap.setdefault(d, {"tx": 0.0, "mtx": 0.0, "tmf": 0.0, "ok": False})
             if key == "tx":
                 if "外資" in inv or "Foreign" in inv:
@@ -481,22 +481,6 @@ def get_taifex_finmind(start_dt, end_dt):
             ed(d)["retail_ratio"] = round((-inst["mtx"] / mo) * 100, 1)
             ed(d)["mtx_retail_ratio"] = round((-inst["mtx"] / mo) * 100, 1)
 
-    opt_rows = finmind_fetch("TaiwanOptionInstitutionalInvestors", s_str, e_str, "TXO")
-    if opt_rows:
-        osum = {}
-        for r in opt_rows:
-            d = norm_date(r.get("date", ""))
-            inv = str(r.get("institutional_investors", "")).strip()
-            cp = str(r.get("call_put", "")).strip().lower()
-            if d and ("外資" in inv or "自營商" in inv or "Foreign" in inv or "Dealer" in inv):
-                la = to_num(r.get("long_open_interest_balance_amount") or r.get("long_open_interest_balance_monetary_amount"))
-                sa = to_num(r.get("short_open_interest_balance_amount") or r.get("short_open_interest_balance_monetary_amount"))
-                nv = la - sa
-                is_call = ("買權" in cp or "call" in cp)
-                osum[d] = osum.get(d, 0.0) + (nv if is_call else -nv)
-        for d, nv in osum.items():
-            ed(d)["inst_opt_val"] = round(nv / 1e5, 2)
-
     pcr_rows = finmind_fetch("TaiwanOptionPutCallRatio", s_str, e_str, "TXO")
     if not pcr_rows:
         pcr_rows = finmind_fetch("TaiwanOptionPutCallRatio", s_str, e_str)
@@ -519,94 +503,51 @@ def get_taifex_finmind(start_dt, end_dt):
         cur_p = start_dt
         while cur_p <= end_dt:
             nxt_p = min(end_dt, cur_p + timedelta(days=5))
-            chunk_rows = finmind_fetch("TaiwanOptionDaily", cur_p.strftime("%Y-%m-%d"), nxt_p.strftime("%Y-%m-%d"), "TXO")
+            chunk_rows = finmind_fetch(
+                "TaiwanOptionDaily",
+                cur_p.strftime("%Y-%m-%d"),
+                nxt_p.strftime("%Y-%m-%d"),
+                "TXO"
+            )
             _parse_opt_daily_rows(chunk_rows, pcr_map)
             cur_p = nxt_p + timedelta(days=1)
         for d, v in pcr_map.items():
             if v["c"] > 0 and v["p"] > 0 and "pc_oi_ratio" not in ed(d):
                 ed(d)["pc_oi_ratio"] = round((v["p"] / v["c"]) * 100, 1)
 
-    lt_rows = finmind_fetch("TaiwanFuturesOpenInterestLargeTraders", s_str, e_str, "TX")
-    for r in lt_rows:
-        d = norm_date(r.get("date", ""))
-        if not d:
-            continue
-        cd = str(r.get("contract_date", "")).strip().lower()
-        if not any(t in cd for t in ("全", "all", "999999")):
-            continue
-        spec_b, spec_s = None, None
-        for k, v in r.items():
-            kl = str(k).lower()
-            if "specific" in kl and "open_interest" in kl and "percent" not in kl:
-                if "buy" in kl:
-                    spec_b = to_num(v)
-                elif "sell" in kl:
-                    spec_s = to_num(v)
-        if spec_b is not None and spec_s is not None and (spec_b > 0 or spec_s > 0):
-            ed(d)["top10_spec_oi"] = round(spec_b - spec_s, 0)
-            continue
-        tt = str(r.get("trader_type", "")).strip()
-        if "特定" in tt or tt == "1":
-            b = to_num(r.get("buy_top10_trader_open_interest"))
-            s = to_num(r.get("sell_top10_trader_open_interest"))
-            if b > 0 or s > 0:
-                ed(d)["top10_spec_oi"] = round(b - s, 0)
-
     return by_d
 
 
-def _fetch_taifex_fallback_chunk(start_dt, end_dt, by_d):
-    s_str = start_dt.strftime("%Y/%m/%d")
-    e_str = end_dt.strftime("%Y/%m/%d")
-    ed = lambda d: by_d.setdefault(d, {})
-
-    try:
-        raw = http_post("https://www.taifex.com.tw/cht/3/pcRatioDown", {"queryStartDate": s_str, "queryEndDate": e_str})
-        rd = csv.reader(io.StringIO(raw))
-        hd = next(rd, [])
-        di, pi = find_col(hd, ["日期"]), find_col(hd, ["未平倉", "比率"])
-        if di >= 0 and pi >= 0:
-            for r in rd:
-                if len(r) > max(di, pi):
-                    d, v = norm_date(r[di]), to_num(r[pi])
-                    if d and v > 0 and "pc_oi_ratio" not in ed(d):
-                        ed(d)["pc_oi_ratio"] = round(v, 1)
-    except Exception:
-        pass
-
-    try:
-        raw = http_post("https://www.taifex.com.tw/cht/3/largeTraderFutDown", {"queryStartDate": s_str, "queryEndDate": e_str, "commodityId": "TX"})
-        rd = csv.reader(io.StringIO(raw))
-        hd = next(rd, [])
-        di = find_col(hd, ["日期"])
-        ti = find_col_any(hd, [["交易人"], ["身份"], ["身分"]])
-        mi = find_col_any(hd, [["到期月份"], ["月份"]])
-        bi = find_col_any(hd, [["前十大", "特定", "買方", "未沖銷"], ["前十大", "特定", "買方"]], ["百分比", "%"])
-        si = find_col_any(hd, [["前十大", "特定", "賣方", "未沖銷"], ["前十大", "特定", "賣方"]], ["百分比", "%"])
-        if (bi == -1 or si == -1) and len(hd) >= 11:
-            bi, si = 8, 10
-        if min(di, ti, mi, bi, si) >= 0:
-            for r in rd:
-                if len(r) <= max(di, ti, mi, bi, si):
-                    continue
-                d, tv, mv = norm_date(r[di]), r[ti].strip(), r[mi].strip().lower()
-                if d and ("特定" in tv or tv == "1") and any(t in mv for t in ("全", "all", "999999")):
-                    b, s = to_num(r[bi]), to_num(r[si])
-                    if (b > 0 or s > 0) and "top10_spec_oi" not in ed(d):
-                        ed(d)["top10_spec_oi"] = round(b - s, 0)
-    except Exception:
-        pass
+def _fetch_taifex_pcr_fallback(start_dt, end_dt, by_d):
+    cur = start_dt
+    while cur <= end_dt:
+        nxt = min(end_dt, cur + timedelta(days=27))
+        s_str = cur.strftime("%Y/%m/%d")
+        e_str = nxt.strftime("%Y/%m/%d")
+        try:
+            raw = http_post(
+                "https://www.taifex.com.tw/cht/3/pcRatioDown",
+                {"queryStartDate": s_str, "queryEndDate": e_str}
+            )
+            rd = csv.reader(io.StringIO(raw))
+            hd = next(rd, [])
+            di, pi = find_col(hd, ["日期"]), find_col(hd, ["未平倉", "比率"])
+            if di >= 0 and pi >= 0:
+                for r in rd:
+                    if len(r) > max(di, pi):
+                        d, v = norm_date(r[di]), to_num(r[pi])
+                        if d and v > 0 and "pc_oi_ratio" not in by_d.setdefault(d, {}):
+                            by_d[d]["pc_oi_ratio"] = round(v, 1)
+        except Exception:
+            pass
+        cur = nxt + timedelta(days=1)
+        if cur <= end_dt:
+            time.sleep(0.2)
 
 
 def get_taifex_bulk(start_dt, end_dt):
     by_d = get_taifex_finmind(start_dt, end_dt)
-    cur = start_dt
-    while cur <= end_dt:
-        nxt = min(end_dt, cur + timedelta(days=27))
-        _fetch_taifex_fallback_chunk(cur, nxt, by_d)
-        cur = nxt + timedelta(days=1)
-        if cur <= end_dt:
-            time.sleep(0.2)
+    _fetch_taifex_pcr_fallback(start_dt, end_dt, by_d)
     return by_d
 
 
@@ -640,18 +581,17 @@ def backfill_60(emap=None):
     tf_hist = get_taifex_bulk(s_dt, e_dt)
     fm_tw_hist = get_twse_finmind_bulk(s_dt, e_dt)
 
-    tw_hist, fails = {}, 0
-    for d in days[-25:]:
-        if d in emap and to_num(emap[d].get("sbl_change_k")) != 0:
+    tw_hist = {}
+    for d in days:
+        old_rec = emap.get(d, {})
+        need_mgn = "margin_bal" not in fm_tw_hist.get(d, {})
+        need_sbl = to_num(old_rec.get("sbl_bal_k")) <= 0
+        if not need_mgn and not need_sbl:
             continue
-        if fails >= 3:
-            break
-        it = get_twse_daily(d.replace("-", ""))
+        it = get_twse_daily(d.replace("-", ""), need_spot=False, need_mgn=need_mgn, need_sbl=need_sbl)
         if it:
-            tw_hist[d], fails = it, 0
-        else:
-            fails += 1
-        time.sleep(0.15)
+            tw_hist[d] = it
+        time.sleep(0.08)
 
     exact_m = {}
     for d in days[-5:]:
@@ -659,7 +599,7 @@ def backfill_60(emap=None):
         em, _, _ = calc_exact_twse_maint(d.replace("-", ""), km)
         if em is not None:
             exact_m[d] = em
-        time.sleep(0.2)
+        time.sleep(0.15)
 
     anchor_idx = len(days) - 1
     anchor_val = 160.0
@@ -690,25 +630,45 @@ def backfill_60(emap=None):
             first_mgn = tw_hist[d]["margin_bal"]
             break
 
+    first_sbl = 13000.0
+    for d in days:
+        if to_num(tw_hist.get(d, {}).get("sbl_bal_k")) > 0:
+            first_sbl = tw_hist[d]["sbl_bal_k"]
+            break
+        if to_num(emap.get(d, {}).get("sbl_bal_k")) > 0:
+            first_sbl = to_num(emap[d]["sbl_bal_k"])
+            break
+
     carry = {
-        "spot_today": 0.0, "sbl_change_k": 0.0, "margin_bal": first_mgn,
-        "margin_chg_1d": 0.0, "retail_ratio": 0.0, "mtx_retail_ratio": 0.0,
-        "tmf_retail_ratio": 0.0, "tmf_net_retail": 0.0, "tmf_tot_oi": 0.0,
-        "foreign_fut_oi": -25000.0, "top10_spec_oi": 0.0,
-        "pc_oi_ratio": 105.0, "inst_opt_val": 0.0
+        "spot_today": 0.0,
+        "sbl_bal_k": first_sbl,
+        "sbl_change_k": 0.0,
+        "margin_bal": first_mgn,
+        "margin_chg_1d": 0.0,
+        "retail_ratio": 0.0,
+        "mtx_retail_ratio": 0.0,
+        "tmf_retail_ratio": 0.0,
+        "tmf_net_retail": 0.0,
+        "tmf_tot_oi": 0.0,
+        "foreign_fut_oi": -25000.0,
+        "pc_oi_ratio": 105.0
     }
-    tw_keys = ("spot_today", "sbl_change_k", "margin_bal", "margin_chg_1d")
-    tf_keys = ("retail_ratio", "mtx_retail_ratio", "tmf_retail_ratio", "tmf_net_retail", "tmf_tot_oi", "foreign_fut_oi", "top10_spec_oi", "pc_oi_ratio", "inst_opt_val")
+    tw_keys = ("spot_today", "sbl_bal_k", "sbl_change_k", "margin_bal", "margin_chg_1d")
+    tf_keys = (
+        "retail_ratio", "mtx_retail_ratio", "tmf_retail_ratio",
+        "tmf_net_retail", "tmf_tot_oi", "foreign_fut_oi", "pc_oi_ratio"
+    )
 
     recs = []
     for d in days:
+        old_rec = emap.get(d, {})
+        if to_num(old_rec.get("sbl_bal_k")) > 0:
+            carry["sbl_bal_k"] = to_num(old_rec["sbl_bal_k"])
         for k in tw_keys:
             if k in fm_tw_hist.get(d, {}):
                 carry[k] = fm_tw_hist[d][k]
             if k in tw_hist.get(d, {}):
                 carry[k] = tw_hist[d][k]
-            elif k == "sbl_change_k" and k in emap.get(d, {}) and emap[d][k] is not None:
-                carry[k] = to_num(emap[d][k])
         for k in tf_keys:
             if k in tf_hist.get(d, {}):
                 carry[k] = tf_hist[d][k]
@@ -723,7 +683,9 @@ def backfill_60(emap=None):
         w5 = recs[max(0, i - 4): i + 1]
         rec["inst_spot_5d"] = round(sum(to_num(x.get("spot_today")) for x in w5), 1)
         bm = to_num(recs[max(0, i - 20)].get("margin_bal")) or rec["margin_bal"]
-        rec["margin_chg_20d"] = round(((rec["margin_bal"] - bm) / bm) * 100, 1) if bm > 0 else 0.0
+        rec["margin_chg_20d"] = round(((rec["margin_bal"] - bm) / bm) * 100, 2) if bm > 0 else 0.0
+        bs = to_num(recs[max(0, i - 5)].get("sbl_bal_k")) or rec["sbl_bal_k"]
+        rec["sbl_chg_5d_pct"] = round(((rec["sbl_bal_k"] - bs) / bs) * 100, 2) if bs > 0 else 0.0
     return recs
 
 
@@ -740,14 +702,25 @@ def main():
 
     v_ret = sum(1 for x in history if abs(to_num(x.get("retail_ratio"))) > 0.01)
     v_fut = sum(1 for x in history if to_num(x.get("foreign_fut_oi", -25000)) not in (0, -25000))
-    v_opt = sum(1 for x in history if abs(to_num(x.get("inst_opt_val"))) > 0.001)
     v_idx = sum(1 for x in history if to_num(x.get("taiex")) > 0)
     v_tmf_oi = sum(1 for x in history[-15:] if to_num(x.get("tmf_tot_oi")) > 0)
+    v_sbl_bal = sum(1 for x in history[-15:] if to_num(x.get("sbl_bal_k")) > 0)
     distinct_mgn = len(set(round(to_num(x.get("margin_bal")), 1) for x in history[-25:] if to_num(x.get("margin_bal")) > 0))
     distinct_pcr = len(set(round(to_num(x.get("pc_oi_ratio")), 1) for x in history[-15:] if to_num(x.get("pc_oi_ratio")) > 0))
-    v_exact_m = sum(1 for x in history[-4:] if x.get("maint_source") == "上市個股加權精算" and abs(to_num(x.get("margin_maint")) - 160.64) > 0.001)
+    v_exact_m = sum(1 for x in history[-4:] if x.get("maint_source") == "上市個股加權精算")
 
-    if len(history) < 55 or v_ret < 20 or v_fut < 20 or v_opt < 20 or v_idx < 20 or v_tmf_oi < 10 or distinct_mgn < 12 or distinct_pcr < 5 or v_exact_m < 2:
+    need_rebuild = (
+        len(history) < 55
+        or v_ret < 20
+        or v_fut < 20
+        or v_idx < 20
+        or v_tmf_oi < 10
+        or v_sbl_bal < 10
+        or distinct_mgn < 15
+        or distinct_pcr < 5
+        or v_exact_m < 2
+    )
+    if need_rebuild:
         emap = {x["date"]: x for x in history if isinstance(x, dict) and "date" in x}
         history = backfill_60(emap)
 
@@ -755,7 +728,7 @@ def main():
     latest = dict(history[-1])
     latest["date"] = now.strftime("%Y-%m-%d")
 
-    fm_tw_recent = get_twse_finmind_bulk(now - timedelta(days=10), now + timedelta(days=1))
+    fm_tw_recent = get_twse_finmind_bulk(now - timedelta(days=45), now + timedelta(days=1))
     if fm_tw_recent:
         hmap = {x["date"]: x for x in history if isinstance(x, dict) and "date" in x}
         for d_k, vals in fm_tw_recent.items():
@@ -801,6 +774,16 @@ def main():
         history.append(latest)
     history = history[-250:]
 
+    for i in range(max(0, len(history) - 25), len(history)):
+        d_str = history[i]["date"].replace("-", "")
+        need_m = (to_num(history[i].get("margin_bal")) <= 0 or abs(to_num(history[i].get("margin_bal")) - 3200.0) < 1.0)
+        need_s = (to_num(history[i].get("sbl_bal_k")) <= 0)
+        if need_m or need_s:
+            it = get_twse_daily(d_str, need_spot=False, need_mgn=need_m, need_sbl=need_s)
+            if it:
+                history[i].update(it)
+            time.sleep(0.08)
+
     for i in range(max(0, len(history) - 4), len(history)):
         if history[i].get("maint_source") != "上市個股加權精算":
             d_str = history[i]["date"].replace("-", "")
@@ -816,56 +799,51 @@ def main():
         cb_i = to_num(history[i].get("margin_bal"))
         bm_i = to_num(history[max(0, i - 20)].get("margin_bal"))
         if bm_i > 0 and cb_i > 0:
-            history[i]["margin_chg_20d"] = round(((cb_i - bm_i) / bm_i) * 100, 1)
+            history[i]["margin_chg_20d"] = round(((cb_i - bm_i) / bm_i) * 100, 2)
+        cs_i = to_num(history[i].get("sbl_bal_k"))
+        bs_i = to_num(history[max(0, i - 5)].get("sbl_bal_k"))
+        if bs_i > 0 and cs_i > 0:
+            history[i]["sbl_chg_5d_pct"] = round(((cs_i - bs_i) / bs_i) * 100, 2)
 
     latest = history[-1]
     sdays = len(history)
 
     spot_5d_s = [to_num(x.get("inst_spot_5d")) for x in history]
-    sbl_s = [to_num(x.get("sbl_change_k")) for x in history]
+    sbl_5d_pct_s = [to_num(x.get("sbl_chg_5d_pct")) for x in history]
     mchg_s = [to_num(x.get("margin_chg_20d")) for x in history]
     ret_s = [to_num(x.get("retail_ratio")) for x in history]
     pcr_s = [to_num(x.get("pc_oi_ratio")) or 105.0 for x in history]
 
     pr_spot = calc_pr(spot_5d_s, spot_5d_s[-1])
-    pr_sbl = calc_pr(sbl_s, sbl_s[-1])
+    pr_sbl = calc_pr(sbl_5d_pct_s, sbl_5d_pct_s[-1])
     pr_mchg = calc_pr(mchg_s, mchg_s[-1])
     pr_ret = calc_pr(ret_s, ret_s[-1])
     pr_pcr = calc_pr(pcr_s, pcr_s[-1])
 
     maint_series = [to_num(x.get("margin_maint")) or 160.0 for x in history]
-    maint_diffs = calc_3d_diffs(maint_series)
-    d3_maint = round(maint_diffs[-1], 2)
+    maint_diffs3 = calc_nd_diffs(maint_series, 3)
+    d3_maint = round(maint_diffs3[-1], 2)
     cur_maint = maint_series[-1]
     pr_maint = calc_pr(maint_series, cur_maint)
-    pr_d3_maint = calc_pr(maint_diffs, d3_maint)
+    pr_d3_maint = calc_pr(maint_diffs3, d3_maint)
     maint_lvl = clamp(100 - abs(cur_maint - 166.0) * 2.2)
     margin_bull = (0.70 * maint_lvl + 0.30 * pr_d3_maint) * (0.70 if d3_maint <= -4.0 else 1.0)
 
     ffut_series = [to_num(x.get("foreign_fut_oi")) for x in history]
-    ffut_diffs = calc_3d_diffs(ffut_series)
-    d3_ffut = round(ffut_diffs[-1], 0)
-    ffut_score = round(0.70 * calc_pr(ffut_series, ffut_series[-1]) + 0.30 * calc_pr(ffut_diffs, d3_ffut), 1)
-
-    top10_series = [to_num(x.get("top10_spec_oi")) for x in history]
-    top10_diffs = calc_3d_diffs(top10_series)
-    d3_top10 = round(top10_diffs[-1], 0)
-    top10_score = round(0.70 * calc_pr(top10_series, top10_series[-1]) + 0.30 * calc_pr(top10_diffs, d3_top10), 1)
-
-    optv_series = [to_num(x.get("inst_opt_val")) for x in history]
-    optv_diffs = calc_3d_diffs(optv_series)
-    d3_optv = round(optv_diffs[-1], 2)
-    optv_score = round(0.70 * calc_pr(optv_series, optv_series[-1]) + 0.30 * calc_pr(optv_diffs, d3_optv), 1)
+    ffut_diffs5 = calc_nd_diffs(ffut_series, 5)
+    d5_ffut = round(ffut_diffs5[-1], 0)
+    ffut_score = round(0.70 * calc_pr(ffut_series, ffut_series[-1]) + 0.30 * calc_pr(ffut_diffs5, d5_ffut), 1)
 
     spot_today = to_num(latest.get("spot_today"))
-    spot_score = 0.35 * pr_spot + 0.65 * (100 - pr_sbl)
+    spot_score = 0.50 * pr_spot + 0.50 * (100 - pr_sbl)
     if spot_today <= -300.0:
         spot_score = min(spot_score, 40.0)
 
-    fut_score = 0.45 * (100 - pr_ret) + 0.35 * ffut_score + 0.20 * top10_score
-    opt_score = 0.55 * pr_pcr + 0.45 * optv_score
+    margin_score = 0.65 * margin_bull + 0.35 * (100 - pr_mchg)
+    fut_score = 0.55 * (100 - pr_ret) + 0.45 * ffut_score
+    opt_score = pr_pcr
 
-    bull_score = round(0.15 * spot_score + 0.20 * margin_bull + 0.35 * fut_score + 0.30 * opt_score)
+    bull_score = round(0.20 * spot_score + 0.20 * margin_score + 0.35 * fut_score + 0.25 * opt_score)
     temp_score = round(clamp(0.40 * pr_maint + 0.35 * pr_ret + 0.25 * pr_mchg))
 
     valid_taiex = [to_num(x.get("taiex")) for x in history if to_num(x.get("taiex")) > 0]
@@ -929,6 +907,22 @@ def main():
     else:
         tmf_detail = ""
 
+    cur_mgn = to_num(latest.get("margin_bal"))
+    base20_mgn = to_num(history[max(0, len(history) - 21)].get("margin_bal"))
+    mgn_delta_txt = (
+        "近1日 " + fmt_s(to_num(latest.get("margin_chg_1d")), 1, " 億")
+        + "（現 " + fmt_p(cur_mgn, 1, " 億")
+        + " / 20日前 " + fmt_p(base20_mgn, 1, " 億") + "）"
+    )
+
+    cur_sbl_k = to_num(latest.get("sbl_bal_k"))
+    base5_sbl_k = to_num(history[max(0, len(history) - 6)].get("sbl_bal_k"))
+    d5_sbl_k = round(cur_sbl_k - base5_sbl_k, 0) if base5_sbl_k > 0 else 0.0
+    sbl_delta_txt = (
+        "近5日 " + fmt_s(d5_sbl_k, 0, " 張")
+        + "（總餘額 " + fmt_p(cur_sbl_k / 10000.0, 1, " 萬張") + "）"
+    )
+
     alerts = []
     if cur_maint < 145:
         alerts.append("大盤融資維持率降至 " + fmt_p(cur_maint, 2, "%") + "（低於 145% 追繳警戒線）")
@@ -959,10 +953,10 @@ def main():
         "dimensions": [
             {
                 "name": "一、現貨大資金",
-                "weight": "15%",
+                "weight": "20%",
                 "items": [
                     {
-                        "label": "外資+投信近5日累計",
+                        "label": "外資＋投信近5日累計買賣超",
                         "value": fmt_s(spot_5d_s[-1], 1, " 億"),
                         "delta": "今日 " + fmt_s(spot_today, 1, " 億"),
                         "light": "red" if spot_today <= -300 else light(pr_spot),
@@ -972,14 +966,14 @@ def main():
                         "series": spot_5d_s[-60:]
                     },
                     {
-                        "label": "借券賣出餘額日變動",
-                        "value": fmt_s(sbl_s[-1], 0, " 張"),
-                        "delta": "負值代表法人買回還券",
+                        "label": "借券賣出餘額5日變動率",
+                        "value": fmt_s(sbl_5d_pct_s[-1], 2, "%"),
+                        "delta": sbl_delta_txt,
                         "light": light(pr_sbl, True),
                         "pr": round(100 - pr_sbl, 1),
-                        "meaning": "外資與機構借股票放空的庫存增減張數（以張數計算可排除股價漲跌造成的市值失真，且無強制回補日限制）。",
-                        "guide": "負值（亮綠燈）代表外資花錢買回股票還券，是波段止跌轉強的重要訊號；正值大增代表實質空方賣壓加重。",
-                        "series": sbl_s[-60:]
+                        "meaning": "外資與機構借股票放空的庫存餘額近 5 個交易日增減百分比（負值代表法人買回股票還券）。",
+                        "guide": "負值擴大（亮綠燈）代表外資持續買回還券、波段止跌轉強；正值大增代表實質空方賣壓加重。",
+                        "series": sbl_5d_pct_s[-60:]
                     }
                 ]
             },
@@ -994,17 +988,17 @@ def main():
                         "light": maint_light,
                         "pr": pr_maint,
                         "meaning": "全體上市融資個股（今日餘額張數 × 收盤價）總市值除以融資總金額，衡量散戶槓桿帳戶的整體安全墊厚度。",
-                        "guide": "155%~178% 且走穩為健康區；近3日急跌逾 4% 代表殺盤加速亮紅燈；跌破 145% 代表大批融資戶面臨斷頭追繳。",
+                        "guide": "155%~178% 且走穩為健康區；近3日急跌逾 4% 代表殺盤加速亮紅燈；跌破 145% 代表大批融資戶面臨追繳。",
                         "series": maint_series[-60:]
                     },
                     {
                         "label": "融資餘額20日增速",
-                        "value": fmt_s(mchg_s[-1], 1, "%"),
-                        "delta": "近1日 " + fmt_s(to_num(latest.get("margin_chg_1d")), 1, " 億"),
+                        "value": fmt_s(mchg_s[-1], 2, "%"),
+                        "delta": mgn_delta_txt,
                         "light": light(pr_mchg, True),
-                        "pr": pr_mchg,
-                        "meaning": "近 20 個交易日大盤融資餘額的增減百分比，用來觀察散戶進場追價或攤平接刀的速度。",
-                        "guide": "指數漲但融資增速緩慢（價漲資減）籌碼最乾淨；若指數跌但融資增速衝高，代表散戶逆勢接刀、上方套牢賣壓沉重。",
+                        "pr": round(100 - pr_mchg, 1),
+                        "meaning": "近 20 個交易日大盤上市融資餘額的增減百分比，用來觀察散戶進場追價或攤平接刀的速度。",
+                        "guide": "指數漲但融資增速緩慢（價漲資減）籌碼最乾淨；若指數跌但融資增速衝高，代表散戶逆勢接刀、上方賣壓沉重。",
                         "series": mchg_s[-60:]
                     }
                 ]
@@ -1014,7 +1008,7 @@ def main():
                 "weight": "35%",
                 "items": [
                     {
-                        "label": "小台+微台散戶多空比",
+                        "label": "小台＋微台散戶多空比",
                         "value": fmt_s(ret_s[-1], 1, "%"),
                         "delta": "小台 " + fmt_s(to_num(latest.get("mtx_retail_ratio")), 1, "%") + " / 微台 " + fmt_s(tmf_ret, 1, "%") + tmf_detail,
                         "light": light(pr_ret, True),
@@ -1024,50 +1018,30 @@ def main():
                         "series": ret_s[-60:]
                     },
                     {
-                        "label": "外資大台淨未平倉",
+                        "label": "外資大台淨未平倉及5日變化",
                         "value": fmt_s(ffut_series[-1], 0, " 口"),
-                        "delta": "近3日 " + fmt_s(d3_ffut, 0, " 口") + " / 綜合PR " + str(int(ffut_score)),
+                        "delta": "近5日 " + fmt_s(d5_ffut, 0, " 口") + " / 綜合PR " + str(int(ffut_score)),
                         "light": light(ffut_score),
                         "pr": ffut_score,
-                        "meaning": "外資在臺股期貨（TX）留倉的淨多空口數，採 70% 近60日水位與 30% 近3日增減斜率綜合評分。",
-                        "guide": "綜合 PR 升高代表外資避險空單持續回補減輕；若近3日空單急增則分數同步下修，提防波段修正。",
+                        "meaning": "外資在臺股期貨（TX）留倉的淨多空口數，採 70% 近60日水位與 30% 近5日增減變化綜合評分。",
+                        "guide": "綜合 PR 升高且近5日空單回補減輕代表外資偏多護盤；若近5日空單急增則分數下修，提防波段修正。",
                         "series": ffut_series[-60:]
-                    },
-                    {
-                        "label": "十大特定法人期貨淨額",
-                        "value": fmt_s(top10_series[-1], 0, " 口"),
-                        "delta": "近3日 " + fmt_s(d3_top10, 0, " 口") + " / 綜合PR " + str(int(top10_score)),
-                        "light": light(top10_score),
-                        "pr": top10_score,
-                        "meaning": "台指期前十大交易人中，排除自然人主力後的純機構法人全月份淨未平倉口數（70% 水位 + 30% 近3日方向）。",
-                        "guide": "代表純機構主力的中線方向共識。淨多單擴大或近3日空單明顯收斂時，代表大資金偏多定錨。",
-                        "series": top10_series[-60:]
                     }
                 ]
             },
             {
                 "name": "四、選擇權籌碼",
-                "weight": "30%",
+                "weight": "25%",
                 "items": [
                     {
-                        "label": "選擇權未平倉 P/C 比",
+                        "label": "未平倉P/C比及歷史百分位",
                         "value": fmt_p(pcr_s[-1], 1, "%"),
-                        "delta": "大於 110% 支撐偏強",
+                        "delta": "歷史百分位 PR " + fmt_p(pr_pcr, 1) + "（大於 110% 支撐偏強）",
                         "light": light(pr_pcr),
                         "pr": pr_pcr,
-                        "meaning": "臺指選擇權全市場「賣權未平倉量 ÷ 買權未平倉量」的百分比。因莊家多以賣方收租為主，Put 越多代表下方支撐防線越厚。",
-                        "guide": "大於 110%~120% 代表下檔支撐強勁、盤勢偏多；跌破 90%~100% 代表下檔防線鬆動、上方壓力轉重。",
+                        "meaning": "臺指選擇權全市場「賣權未平倉量 ÷ 買權未平倉量」及近 60 交易日歷史百分位（PR）。Put 越多代表莊家下方支撐防線越厚。",
+                        "guide": "大於 110%~120% 且 PR 偏高代表下檔支撐強勁；跌破 90%~100% 代表下檔防線鬆動、上方壓力轉重。",
                         "series": pcr_s[-60:]
-                    },
-                    {
-                        "label": "外資+自營選擇權淨金額",
-                        "value": fmt_s(optv_series[-1], 2, " 億"),
-                        "delta": "近3日 " + fmt_s(d3_optv, 2, " 億") + " / 綜合PR " + str(int(optv_score)),
-                        "light": light(optv_score),
-                        "pr": optv_score,
-                        "meaning": "外資與自營商留倉的「買權淨契約金額 − 賣權淨契約金額」（70% 水位 + 30% 近3日變化），過濾深度價外樂透單雜訊。",
-                        "guide": "正值擴大代表法人用真金白銀重壓買權看漲；近3日急轉負值代表法人重金買進賣權避險或看跌。",
-                        "series": optv_series[-60:]
                     }
                 ]
             }
@@ -1078,7 +1052,7 @@ def main():
         json.dump(history, f, ensure_ascii=False, indent=2)
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
-    print("Done:", latest["date"], "days=", sdays, "TAIEX=", cur_taiex, "MA20=", ma20, "Maint=", cur_maint)
+    print("Done:", latest["date"], "days=", sdays, "TAIEX=", cur_taiex, "Maint=", cur_maint, "Mgn20d=", mchg_s[-1])
 
 
 if __name__ == "__main__":
