@@ -128,10 +128,10 @@ def norm_mgn_yi(raw_val):
     if v <= 0:
         return 0.0
     if v > 1e9:
-        return round(v / 1e8, 1)
+        return round(v / 1e8, 2)
     if v > 1e5:
-        return round(v / 1e5, 1)
-    return round(v, 1)
+        return round(v / 1e5, 2)
+    return round(v, 2)
 
 
 def clamp(v, lo=0.0, hi=100.0):
@@ -159,7 +159,7 @@ def find_col(headers, must, exc=None):
     return -1
 
 
-def calc_exact_twse_maint(ymd="", known_mgn_yi=0.0):
+def calc_exact_twse_maint(ymd=""):
     q = ("&date=" + ymd) if ymd else ""
     d_iso = norm_date(ymd) if ymd else ""
     margin_total_k = 0.0
@@ -208,8 +208,6 @@ def calc_exact_twse_maint(ymd="", known_mgn_yi=0.0):
                 lots = to_num(r.get("MarginPurchaseTodayBalance") or r.get("margin_purchase_today_balance"))
                 if code and lots > 0:
                     margin_lots[code] = lots
-            if margin_total_k <= 0 and known_mgn_yi > 0:
-                margin_total_k = known_mgn_yi * 1e5
         except Exception:
             pass
 
@@ -300,7 +298,7 @@ def get_latest_taiex():
     return "", 0.0
 
 
-def get_twse_spot_finmind(start_dt, end_dt):
+def get_twse_finmind_bulk(start_dt, end_dt):
     by_d = {}
     s_str = start_dt.strftime("%Y-%m-%d")
     e_str = end_dt.strftime("%Y-%m-%d")
@@ -315,10 +313,33 @@ def get_twse_spot_finmind(start_dt, end_dt):
             spot_map[d] = spot_map.get(d, 0.0) + diff
     for d, v in spot_map.items():
         by_d.setdefault(d, {})["spot_today"] = round(v, 1)
+
+    mgn_rows = finmind_fetch("TaiwanStockTotalMarginPurchaseShortSale", s_str, e_str)
+    mgn_map = {}
+    for r in mgn_rows:
+        d = norm_date(r.get("date", ""))
+        nm = str(r.get("name", "")).strip()
+        if d and nm in ("MarginPurchaseMoney", "融資金額"):
+            raw_bal = r.get("today_balance")
+            if raw_bal is None:
+                raw_bal = r.get("TodayBalance")
+            if raw_bal is None:
+                raw_bal = r.get("margin_purchase_today_balance")
+            cb = norm_mgn_yi(raw_bal)
+            if cb > 0:
+                mgn_map[d] = cb
+
+    sorted_md = sorted(mgn_map.keys())
+    for i, d in enumerate(sorted_md):
+        rec = by_d.setdefault(d, {})
+        rec["margin_bal"] = mgn_map[d]
+        rec["mgn_source"] = "FINMIND_TOTAL"
+        if i > 0:
+            rec["margin_chg_1d"] = round(mgn_map[d] - mgn_map[sorted_md[i - 1]], 2)
     return by_d
 
 
-def get_twse_daily(ymd="", need_spot=True, need_mgn=True, need_sbl=True):
+def get_twse_daily(ymd="", need_spot=True, need_sbl=True):
     q = ("&date=" + ymd) if ymd else ""
     out = {}
     if need_spot:
@@ -335,22 +356,6 @@ def get_twse_daily(ymd="", need_spot=True, need_mgn=True, need_sbl=True):
                 out["spot_today"] = round(fn + itn, 1)
                 if bfi.get("date"):
                     out["date"] = norm_date(bfi["date"])
-        except Exception:
-            pass
-
-    if need_mgn:
-        try:
-            url = "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?response=json&selectType=MS" + q
-            mgn = fetch_json(url)
-            for t in mgn.get("tables", []):
-                for r in t.get("data", []):
-                    if "融資金額" in str(r[0]):
-                        pb, cb = norm_mgn_yi(r[4]), norm_mgn_yi(r[5])
-                        if cb > 0:
-                            out["margin_bal"] = cb
-                            out["mgn_source"] = "TWSE"
-                            if pb > 0:
-                                out["margin_chg_1d"] = round(cb - pb, 1)
         except Exception:
             pass
 
@@ -464,14 +469,18 @@ def get_taifex_finmind(start_dt, end_dt):
         if mo > 0 and to > 0:
             eq_r = (-inst["mtx"] / 4.0) + (-inst["tmf"] / 20.0)
             eq_t = (mo / 4.0) + (to / 20.0)
-            ed(d)["retail_ratio"] = round((eq_r / eq_t) * 100, 1)
-            ed(d)["mtx_retail_ratio"] = round((-inst["mtx"] / mo) * 100, 1)
-            ed(d)["tmf_retail_ratio"] = round((-inst["tmf"] / to) * 100, 1)
+            ed(d)["retail_ratio"] = round((eq_r / eq_t) * 100, 2)
+            ed(d)["mtx_retail_ratio"] = round((-inst["mtx"] / mo) * 100, 2)
+            ed(d)["mtx_net_retail"] = round(-inst["mtx"], 0)
+            ed(d)["mtx_tot_oi"] = round(mo, 0)
+            ed(d)["tmf_retail_ratio"] = round((-inst["tmf"] / to) * 100, 2)
             ed(d)["tmf_net_retail"] = round(-inst["tmf"], 0)
             ed(d)["tmf_tot_oi"] = round(to, 0)
         elif mo > 0:
-            ed(d)["retail_ratio"] = round((-inst["mtx"] / mo) * 100, 1)
-            ed(d)["mtx_retail_ratio"] = round((-inst["mtx"] / mo) * 100, 1)
+            ed(d)["retail_ratio"] = round((-inst["mtx"] / mo) * 100, 2)
+            ed(d)["mtx_retail_ratio"] = round((-inst["mtx"] / mo) * 100, 2)
+            ed(d)["mtx_net_retail"] = round(-inst["mtx"], 0)
+            ed(d)["mtx_tot_oi"] = round(mo, 0)
 
     pcr_rows = finmind_fetch("TaiwanOptionPutCallRatio", s_str, e_str)
     if not pcr_rows:
@@ -540,19 +549,11 @@ def get_taifex_bulk(start_dt, end_dt):
     return by_d
 
 
-def is_valid_twse_mgn(rec_or_val):
-    if isinstance(rec_or_val, dict):
-        v = to_num(rec_or_val.get("margin_bal"))
-        src = rec_or_val.get("mgn_source", "")
-        return src == "TWSE" and v > 0
-    return to_num(rec_or_val) > 0
-
-
-def backfill_60(emap=None):
+def backfill_65(emap=None):
     emap = emap or {}
     now = datetime.now(TZ_TW)
     tmap = {}
-    for off in range(3, -1, -1):
+    for off in range(4, -1, -1):
         y, m = now.year, now.month - off
         while m <= 0:
             m += 12
@@ -568,24 +569,23 @@ def backfill_60(emap=None):
         except Exception:
             pass
 
-    days = sorted(tmap.keys())[-60:]
+    days = sorted(tmap.keys())[-65:]
     if not days:
-        days = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(60, -1, -1)]
+        days = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(65, -1, -1)]
 
     s_dt = datetime.strptime(days[0], "%Y-%m-%d") - timedelta(days=3)
     e_dt = datetime.strptime(days[-1], "%Y-%m-%d") + timedelta(days=1)
 
     tf_hist = get_taifex_bulk(s_dt, e_dt)
-    fm_spot_hist = get_twse_spot_finmind(s_dt, e_dt)
+    fm_tw_hist = get_twse_finmind_bulk(s_dt, e_dt)
 
     tw_hist = {}
     for d in days:
         old_rec = emap.get(d, {})
-        need_mgn = not is_valid_twse_mgn(old_rec)
         need_sbl = to_num(old_rec.get("sbl_bal_k")) <= 0
-        if not need_mgn and not need_sbl:
+        if not need_sbl:
             continue
-        it = get_twse_daily(d.replace("-", ""), need_spot=False, need_mgn=need_mgn, need_sbl=need_sbl)
+        it = get_twse_daily(d.replace("-", ""), need_spot=False, need_sbl=True)
         if it:
             tw_hist[d] = it
         time.sleep(0.08)
@@ -596,8 +596,7 @@ def backfill_60(emap=None):
         if old_rec.get("maint_source") == "上市個股加權精算" and to_num(old_rec.get("margin_maint")) > 0:
             exact_m[d] = to_num(old_rec["margin_maint"])
             continue
-        km = tw_hist.get(d, {}).get("margin_bal", 0.0) or to_num(old_rec.get("margin_bal"))
-        em, _, _ = calc_exact_twse_maint(d.replace("-", ""), km)
+        em, _, _ = calc_exact_twse_maint(d.replace("-", ""))
         if em is not None:
             exact_m[d] = em
         time.sleep(0.15)
@@ -622,13 +621,10 @@ def backfill_60(emap=None):
     for d, em in exact_m.items():
         mseries[d] = em
 
-    first_mgn = 4250.0
+    first_mgn = 5300.0
     for d in days:
-        if is_valid_twse_mgn(tw_hist.get(d, {})):
-            first_mgn = tw_hist[d]["margin_bal"]
-            break
-        if is_valid_twse_mgn(emap.get(d, {})):
-            first_mgn = to_num(emap[d]["margin_bal"])
+        if to_num(fm_tw_hist.get(d, {}).get("margin_bal")) > 0:
+            first_mgn = fm_tw_hist[d]["margin_bal"]
             break
 
     first_sbl = 17500.0
@@ -646,9 +642,11 @@ def backfill_60(emap=None):
         "sbl_change_k": 0.0,
         "margin_bal": first_mgn,
         "margin_chg_1d": 0.0,
-        "mgn_source": "TWSE",
+        "mgn_source": "FINMIND_TOTAL",
         "retail_ratio": 0.0,
         "mtx_retail_ratio": 0.0,
+        "mtx_net_retail": 0.0,
+        "mtx_tot_oi": 0.0,
         "tmf_retail_ratio": 0.0,
         "tmf_net_retail": 0.0,
         "tmf_tot_oi": 0.0,
@@ -656,25 +654,23 @@ def backfill_60(emap=None):
         "pc_oi_ratio": 100.0
     }
     tf_keys = (
-        "retail_ratio", "mtx_retail_ratio", "tmf_retail_ratio",
-        "tmf_net_retail", "tmf_tot_oi", "foreign_fut_oi", "pc_oi_ratio"
+        "retail_ratio", "mtx_retail_ratio", "mtx_net_retail", "mtx_tot_oi",
+        "tmf_retail_ratio", "tmf_net_retail", "tmf_tot_oi",
+        "foreign_fut_oi", "pc_oi_ratio"
     )
 
     recs = []
     for d in days:
         old_rec = emap.get(d, {})
-        if is_valid_twse_mgn(old_rec):
-            carry["margin_bal"] = to_num(old_rec["margin_bal"])
-            carry["margin_chg_1d"] = to_num(old_rec.get("margin_chg_1d"))
-            carry["mgn_source"] = "TWSE"
         if to_num(old_rec.get("sbl_bal_k")) > 0:
             carry["sbl_bal_k"] = to_num(old_rec["sbl_bal_k"])
             carry["sbl_change_k"] = to_num(old_rec.get("sbl_change_k"))
-        if "spot_today" in fm_spot_hist.get(d, {}):
-            carry["spot_today"] = fm_spot_hist[d]["spot_today"]
-        elif to_num(old_rec.get("spot_today")) != 0:
+        if to_num(old_rec.get("spot_today")) != 0:
             carry["spot_today"] = to_num(old_rec["spot_today"])
-        for k in ("sbl_bal_k", "sbl_change_k", "margin_bal", "margin_chg_1d", "mgn_source"):
+        for k in ("spot_today", "margin_bal", "margin_chg_1d", "mgn_source"):
+            if k in fm_tw_hist.get(d, {}):
+                carry[k] = fm_tw_hist[d][k]
+        for k in ("sbl_bal_k", "sbl_change_k"):
             if k in tw_hist.get(d, {}):
                 carry[k] = tw_hist[d][k]
         for k in tf_keys:
@@ -711,18 +707,20 @@ def main():
     v_ret = sum(1 for x in history if abs(to_num(x.get("retail_ratio"))) > 0.01)
     v_fut = sum(1 for x in history if to_num(x.get("foreign_fut_oi", -25000)) not in (0, -25000))
     v_idx = sum(1 for x in history if to_num(x.get("taiex")) > 0)
+    v_mtx_oi = sum(1 for x in history[-15:] if to_num(x.get("mtx_tot_oi")) > 0)
     v_tmf_oi = sum(1 for x in history[-15:] if to_num(x.get("tmf_tot_oi")) > 0)
     v_sbl_bal = sum(1 for x in history[-15:] if to_num(x.get("sbl_bal_k")) > 0)
-    bad_mgn = sum(1 for x in history[-30:] if not is_valid_twse_mgn(x))
+    bad_mgn = sum(1 for x in history[-30:] if x.get("mgn_source") != "FINMIND_TOTAL" or to_num(x.get("margin_bal")) <= 0)
     bad_pcr = sum(1 for x in history[-20:] if to_num(x.get("pc_oi_ratio")) <= 0)
     stale_pcr = len(set(round(to_num(x.get("pc_oi_ratio")), 2) for x in history[-5:])) < 4
     v_exact_m = sum(1 for x in history[-4:] if x.get("maint_source") == "上市個股加權精算")
 
     need_rebuild = (
-        len(history) < 55
+        len(history) < 60
         or v_ret < 20
         or v_fut < 20
         or v_idx < 20
+        or v_mtx_oi < 10
         or v_tmf_oi < 10
         or v_sbl_bal < 10
         or bad_mgn > 0
@@ -732,33 +730,38 @@ def main():
     )
     if need_rebuild:
         emap = {x["date"]: x for x in history if isinstance(x, dict) and "date" in x}
-        history = backfill_60(emap)
+        history = backfill_65(emap)
 
     now = datetime.now(TZ_TW)
     latest = dict(history[-1])
-    latest["date"] = now.strftime("%Y-%m-%d")
 
-    fm_spot_recent = get_twse_spot_finmind(now - timedelta(days=12), now + timedelta(days=1))
-    if fm_spot_recent:
+    fm_tw_recent = get_twse_finmind_bulk(now - timedelta(days=45), now + timedelta(days=1))
+    if fm_tw_recent:
         hmap = {x["date"]: x for x in history if isinstance(x, dict) and "date" in x}
-        for d_k, vals in fm_spot_recent.items():
+        for d_k, vals in fm_tw_recent.items():
             if d_k in hmap:
                 hmap[d_k].update(vals)
-        ld_tw = max(fm_spot_recent.keys())
-        latest.update(fm_spot_recent[ld_tw])
-        if ld_tw > latest["date"]:
+        ld_tw = max(fm_tw_recent.keys())
+        if ld_tw >= latest["date"]:
+            latest.update(fm_tw_recent[ld_tw])
             latest["date"] = ld_tw
 
-    latest.update(get_twse_daily(""))
+    tw_d = get_twse_daily("", need_spot=True, need_sbl=True)
+    if tw_d:
+        d_tw = tw_d.get("date", "")
+        if not d_tw or d_tw >= latest["date"]:
+            latest.update(tw_d)
+            if d_tw > latest["date"]:
+                latest["date"] = d_tw
 
     tx_date, tx_close = get_latest_taiex()
-    if tx_close > 0:
+    if tx_close > 0 and tx_date >= latest["date"]:
         latest["taiex"] = tx_close
         if tx_date > latest["date"]:
             latest["date"] = tx_date
 
-    rm, rm_date, msrc = calc_exact_twse_maint("", to_num(latest.get("margin_bal")))
-    if rm is not None:
+    rm, rm_date, msrc = calc_exact_twse_maint("")
+    if rm is not None and (not rm_date or rm_date >= latest["date"]):
         latest["margin_maint"] = rm
         latest["maint_source"] = msrc
         if rm_date and rm_date > latest["date"]:
@@ -772,10 +775,10 @@ def main():
             if d_k in hmap:
                 hmap[d_k].update(vals)
         ld = max(tf_recent.keys())
-        if "tmf_retail_ratio" in tf_recent[ld] or "foreign_fut_oi" in tf_recent[ld]:
-            taifex_fresh = True
-        latest.update(tf_recent[ld])
-        if ld > latest["date"]:
+        if ld >= latest["date"]:
+            if "tmf_retail_ratio" in tf_recent[ld] or "foreign_fut_oi" in tf_recent[ld]:
+                taifex_fresh = True
+            latest.update(tf_recent[ld])
             latest["date"] = ld
 
     if history[-1]["date"] == latest["date"]:
@@ -785,11 +788,9 @@ def main():
     history = history[-250:]
 
     for i in range(max(0, len(history) - 30), len(history)):
-        d_str = history[i]["date"].replace("-", "")
-        need_m = not is_valid_twse_mgn(history[i])
-        need_s = to_num(history[i].get("sbl_bal_k")) <= 0
-        if need_m or need_s:
-            it = get_twse_daily(d_str, need_spot=False, need_mgn=need_m, need_sbl=need_s)
+        if to_num(history[i].get("sbl_bal_k")) <= 0:
+            d_str = history[i]["date"].replace("-", "")
+            it = get_twse_daily(d_str, need_spot=False, need_sbl=True)
             if it:
                 history[i].update(it)
             time.sleep(0.08)
@@ -797,7 +798,7 @@ def main():
     for i in range(max(0, len(history) - 4), len(history)):
         if history[i].get("maint_source") != "上市個股加權精算":
             d_str = history[i]["date"].replace("-", "")
-            em, _, esrc = calc_exact_twse_maint(d_str, to_num(history[i].get("margin_bal")))
+            em, _, esrc = calc_exact_twse_maint(d_str)
             if em is not None:
                 history[i]["margin_maint"] = em
                 history[i]["maint_source"] = esrc
@@ -816,33 +817,37 @@ def main():
             history[i]["sbl_chg_5d_pct"] = round(((cs_i - bs_i) / bs_i) * 100, 2)
 
     latest = history[-1]
-    sdays = len(history)
+    sdays = min(60, len(history))
 
     spot_5d_s = [to_num(x.get("inst_spot_5d")) for x in history]
     sbl_5d_pct_s = [to_num(x.get("sbl_chg_5d_pct")) for x in history]
     mchg_s = [to_num(x.get("margin_chg_20d")) for x in history]
     ret_s = [to_num(x.get("retail_ratio")) for x in history]
+    mtx_ret_s = [to_num(x.get("mtx_retail_ratio")) for x in history]
+    tmf_ret_s = [to_num(x.get("tmf_retail_ratio")) for x in history]
     pcr_s = [to_num(x.get("pc_oi_ratio")) or 100.0 for x in history]
 
-    pr_spot = calc_pr(spot_5d_s, spot_5d_s[-1])
-    pr_sbl = calc_pr(sbl_5d_pct_s, sbl_5d_pct_s[-1])
-    pr_mchg = calc_pr(mchg_s, mchg_s[-1])
-    pr_ret = calc_pr(ret_s, ret_s[-1])
-    pr_pcr = calc_pr(pcr_s, pcr_s[-1])
+    pr_spot = calc_pr(spot_5d_s[-60:], spot_5d_s[-1])
+    pr_sbl = calc_pr(sbl_5d_pct_s[-60:], sbl_5d_pct_s[-1])
+    pr_mchg = calc_pr(mchg_s[-60:], mchg_s[-1])
+    pr_ret = calc_pr(ret_s[-60:], ret_s[-1])
+    pr_mtx_ret = calc_pr(mtx_ret_s[-60:], mtx_ret_s[-1])
+    pr_tmf_ret = calc_pr(tmf_ret_s[-60:], tmf_ret_s[-1])
+    pr_pcr = calc_pr(pcr_s[-60:], pcr_s[-1])
 
     maint_series = [to_num(x.get("margin_maint")) or 160.0 for x in history]
     maint_diffs3 = calc_nd_diffs(maint_series, 3)
     d3_maint = round(maint_diffs3[-1], 2)
     cur_maint = maint_series[-1]
-    pr_maint = calc_pr(maint_series, cur_maint)
-    pr_d3_maint = calc_pr(maint_diffs3, d3_maint)
+    pr_maint = calc_pr(maint_series[-60:], cur_maint)
+    pr_d3_maint = calc_pr(maint_diffs3[-60:], d3_maint)
     maint_lvl = clamp(100 - abs(cur_maint - 166.0) * 2.2)
     margin_bull = (0.70 * maint_lvl + 0.30 * pr_d3_maint) * (0.70 if d3_maint <= -4.0 else 1.0)
 
     ffut_series = [to_num(x.get("foreign_fut_oi")) for x in history]
     ffut_diffs5 = calc_nd_diffs(ffut_series, 5)
     d5_ffut = round(ffut_diffs5[-1], 0)
-    ffut_score = round(0.70 * calc_pr(ffut_series, ffut_series[-1]) + 0.30 * calc_pr(ffut_diffs5, d5_ffut), 1)
+    ffut_score = round(0.70 * calc_pr(ffut_series[-60:], ffut_series[-1]) + 0.30 * calc_pr(ffut_diffs5[-60:], d5_ffut), 1)
 
     spot_today = to_num(latest.get("spot_today"))
     spot_score = 0.50 * pr_spot + 0.50 * (100 - pr_sbl)
@@ -850,7 +855,7 @@ def main():
         spot_score = min(spot_score, 40.0)
 
     margin_score = 0.65 * margin_bull + 0.35 * (100 - pr_mchg)
-    fut_score = 0.55 * (100 - pr_ret) + 0.45 * ffut_score
+    fut_score = 0.30 * (100 - pr_mtx_ret) + 0.25 * (100 - pr_tmf_ret) + 0.45 * ffut_score
     opt_score = pr_pcr
 
     bull_score = round(0.20 * spot_score + 0.20 * margin_score + 0.35 * fut_score + 0.25 * opt_score)
@@ -907,22 +912,34 @@ def main():
             "summary": ma_info + "。法人期權持續偏空調節且短線動能轉弱，防守優先。"
         }
 
-    tmf_ret = to_num(latest.get("tmf_retail_ratio"))
+    mtx_ret = mtx_ret_s[-1]
+    mtx_net_r = to_num(latest.get("mtx_net_retail"))
+    mtx_oi_tot = to_num(latest.get("mtx_tot_oi"))
+    if mtx_oi_tot > 0:
+        mtx_detail = "淨 " + fmt_s(mtx_net_r, 0, "口") + " / 總OI " + fmt_p(mtx_oi_tot, 0, "口")
+    elif not taifex_fresh:
+        mtx_detail = "FinMind 尚未更新今日盤後，沿用前值"
+    else:
+        mtx_detail = "全月份一般時段未平倉統計"
+
+    tmf_ret = tmf_ret_s[-1]
     tmf_net_r = to_num(latest.get("tmf_net_retail"))
     tmf_oi_tot = to_num(latest.get("tmf_tot_oi"))
     if tmf_oi_tot > 0:
-        tmf_detail = "（淨 " + fmt_s(tmf_net_r, 0, "口") + " / 總OI " + fmt_p(tmf_oi_tot, 0, "口") + "）"
+        tmf_detail = "淨 " + fmt_s(tmf_net_r, 0, "口") + " / 總OI " + fmt_p(tmf_oi_tot, 0, "口")
     elif not taifex_fresh:
-        tmf_detail = "（FinMind 尚未更新今日盤後，沿用前值）"
+        tmf_detail = "FinMind 尚未更新今日盤後，沿用前值"
     else:
-        tmf_detail = ""
+        tmf_detail = "全月份一般時段未平倉統計"
 
     cur_mgn = to_num(latest.get("margin_bal"))
-    base20_mgn = to_num(history[max(0, len(history) - 21)].get("margin_bal"))
+    base20_rec = history[max(0, len(history) - 21)]
+    base20_mgn = to_num(base20_rec.get("margin_bal"))
+    base20_date = base20_rec.get("date", "")[5:]
     mgn_delta_txt = (
-        "近1日 " + fmt_s(to_num(latest.get("margin_chg_1d")), 1, " 億")
-        + "（現 " + fmt_p(cur_mgn, 1, " 億")
-        + " / 20日前 " + fmt_p(base20_mgn, 1, " 億") + "）"
+        "近1日 " + fmt_s(to_num(latest.get("margin_chg_1d")), 2, " 億")
+        + "（現 " + fmt_p(cur_mgn, 2, " 億")
+        + " / " + base20_date + " " + fmt_p(base20_mgn, 2, " 億") + "）"
     )
 
     cur_sbl_k = to_num(latest.get("sbl_bal_k"))
@@ -938,7 +955,7 @@ def main():
     pcr_win = pcr_s[-60:]
     min_pcr = min(pcr_win) if pcr_win else pcr_s[-1]
     max_pcr = max(pcr_win) if pcr_win else pcr_s[-1]
-    pcr_pr_series = [calc_pr(pcr_s[: i + 1], pcr_s[i]) for i in range(max(0, len(pcr_s) - 60), len(pcr_s))]
+    pcr_pr_series = [calc_pr(pcr_s[max(0, i - 59): i + 1], pcr_s[i]) for i in range(max(0, len(pcr_s) - 60), len(pcr_s))]
 
     alerts = []
     if cur_maint < 145:
@@ -949,7 +966,7 @@ def main():
         alerts.append("外資+投信今日現貨大賣 " + fmt_s(spot_today, 1, " 億元") + "（大資金單日重手提款）")
     if abs(tmf_ret) >= 30:
         d_txt = "極端作多" if tmf_ret > 0 else "極端作空"
-        alerts.append("微台散戶多空比達 " + fmt_s(tmf_ret, 1, "%") + "（" + d_txt + "反指標訊號）")
+        alerts.append("微台散戶多空比達 " + fmt_s(tmf_ret, 2, "%") + "（" + d_txt + "反指標訊號）")
     if pcr_s[-1] < 90:
         alerts.append("選擇權未平倉 P/C 比跌破 90%（目前 " + fmt_p(pcr_s[-1], 2, "%") + "，下檔支撐轉弱）")
 
@@ -1014,7 +1031,7 @@ def main():
                         "delta": mgn_delta_txt,
                         "light": light(pr_mchg, True),
                         "pr": round(100 - pr_mchg, 1),
-                        "meaning": "近 20 個交易日大盤上市融資餘額的增減百分比，用來觀察散戶進場追價或攤平接刀的速度。",
+                        "meaning": "不含當日往前推算第 20 個交易日的大盤（上市＋上櫃合計）融資餘額增減百分比，用來觀察散戶進場追價或攤平接刀的速度。",
                         "guide": "指數漲但融資增速緩慢（價漲資減）籌碼最乾淨；若指數跌但融資增速衝高，代表散戶逆勢接刀、上方賣壓沉重。",
                         "series": mchg_s[-60:]
                     }
@@ -1025,14 +1042,24 @@ def main():
                 "weight": "35%",
                 "items": [
                     {
-                        "label": "小台＋微台散戶多空比",
-                        "value": fmt_s(ret_s[-1], 1, "%"),
-                        "delta": "小台 " + fmt_s(to_num(latest.get("mtx_retail_ratio")), 1, "%") + " / 微台 " + fmt_s(tmf_ret, 1, "%") + tmf_detail,
-                        "light": light(pr_ret, True),
-                        "pr": round(100 - pr_ret, 1),
-                        "meaning": "將小台（1/4大台）與微台（1/20大台）的散戶未平倉折算合併，衡量散戶在期貨市場偏多或偏空的極端程度（核心反指標）。",
-                        "guide": "負值越大（散戶大舉放空，亮綠燈）越容易成為軋空燃料；正值過高（散戶大舉作多，亮紅燈）則慎防下殺洗盤。",
-                        "series": ret_s[-60:]
+                        "label": "小台散戶多空比",
+                        "value": fmt_s(mtx_ret, 2, "%"),
+                        "delta": mtx_detail,
+                        "light": light(pr_mtx_ret, True),
+                        "pr": round(100 - pr_mtx_ret, 1),
+                        "meaning": "小型臺指期貨（MTX）全月份一般交易時段「散戶淨未平倉口數 ÷ 全市場總未平倉口數」百分比（核心反指標）。",
+                        "guide": "負值越大（散戶放空小台，亮綠燈）越具備軋空支撐；正值過高（散戶追多小台，亮紅燈）則慎防下殺洗盤。",
+                        "series": mtx_ret_s[-60:]
+                    },
+                    {
+                        "label": "微台散戶多空比",
+                        "value": fmt_s(tmf_ret, 2, "%"),
+                        "delta": tmf_detail,
+                        "light": light(pr_tmf_ret, True),
+                        "pr": round(100 - pr_tmf_ret, 1),
+                        "meaning": "微型臺指期貨（TMF）全月份一般交易時段「散戶淨未平倉口數 ÷ 全市場總未平倉口數」百分比，直接反映小額散戶多空傾向。",
+                        "guide": "負值擴大（散戶放空微台，亮綠燈）有助支撐反彈；正值過高（散戶重倉作多微台，亮紅燈）代表短線散戶過熱。",
+                        "series": tmf_ret_s[-60:]
                     },
                     {
                         "label": "外資大台淨未平倉及5日變化",
