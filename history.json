@@ -1,29 +1,5 @@
 [
   {
-    "spot_today": -474.5,
-    "sbl_bal_k": 15953850.0,
-    "sbl_change_k": -79889.0,
-    "margin_bal": 5787.39,
-    "margin_chg_1d": -69.36,
-    "mgn_source": "FINMIND_TOTAL",
-    "retail_ratio": 9.34,
-    "mtx_retail_ratio": 0.99,
-    "mtx_net_retail": 387.0,
-    "mtx_tot_oi": 39115.0,
-    "tmf_retail_ratio": 25.63,
-    "tmf_net_retail": 25685.0,
-    "tmf_tot_oi": 100203.0,
-    "foreign_fut_oi": -81575.0,
-    "pc_oi_ratio": 77.16,
-    "date": "2026-09-03",
-    "taiex": 45857.66,
-    "margin_maint": 188.28,
-    "maint_source": "指數動態推估",
-    "inst_spot_5d": -474.5,
-    "margin_chg_20d": 0.0,
-    "sbl_chg_5d_pct": 0.0
-  },
-  {
     "spot_today": 553.0,
     "sbl_bal_k": 15923120.0,
     "sbl_change_k": -30730.0,
@@ -41,11 +17,13 @@
     "pc_oi_ratio": 96.56,
     "date": "2026-09-04",
     "taiex": 46551.13,
-    "margin_maint": 191.13,
+    "taiex_pct": 1.51,
+    "turnover_yi": 8582.4,
+    "margin_maint": 193.08,
     "maint_source": "指數動態推估",
-    "inst_spot_5d": 78.5,
-    "margin_chg_20d": 0.55,
-    "sbl_chg_5d_pct": -0.19
+    "inst_spot_5d": 553.0,
+    "margin_chg_20d": 0.0,
+    "sbl_chg_5d_pct": 0.0
   },
   {
     "spot_today": 970.3,
@@ -65,11 +43,13 @@
     "pc_oi_ratio": 111.69,
     "date": "2026-09-07",
     "taiex": 47326.27,
-    "margin_maint": 194.31,
+    "taiex_pct": 1.67,
+    "turnover_yi": 9979.4,
+    "margin_maint": 196.3,
     "maint_source": "指數動態推估",
-    "inst_spot_5d": 1048.8,
-    "margin_chg_20d": 1.65,
-    "sbl_chg_5d_pct": -0.08
+    "inst_spot_5d": 1523.3,
+    "margin_chg_20d": 1.1,
+    "sbl_chg_5d_pct": 0.11
   },
   {
     "spot_today": 60.3,
@@ -89,11 +69,13 @@
     "pc_oi_ratio": 105.23,
     "date": "2026-09-08",
     "taiex": 47105.78,
-    "margin_maint": 193.4,
+    "taiex_pct": -0.47,
+    "turnover_yi": 9226.6,
+    "margin_maint": 195.39,
     "maint_source": "指數動態推估",
-    "inst_spot_5d": 1109.1,
-    "margin_chg_20d": 1.3,
-    "sbl_chg_5d_pct": -1.18
+    "inst_spot_5d": 1583.6,
+    "margin_chg_20d": 0.75,
+    "sbl_chg_5d_pct": -0.98
   },
   {
     "spot_today": 230.1,
@@ -113,11 +95,13 @@
     "pc_oi_ratio": 100.74,
     "date": "2026-09-09",
     "taiex": 47183.36,
-    "margin_maint": 193.72,
+    "taiex_pct": 0.16,
+    "turnover_yi": 8159.8,
+    "margin_maint": 195.71,
     "maint_source": "指數動態推估",
-    "inst_spot_5d": 1339.2,
-    "margin_chg_20d": 1.46,
-    "sbl_chg_5d_pct": -1.06
+    "inst_spot_5d": 1813.7,
+    "margin_chg_20d": 0.91,
+    "sbl_chg_5d_pct": -0.86
   },
   {
     "spot_today": -349.8,
@@ -137,11 +121,13 @@
     "pc_oi_ratio": 82.67,
     "date": "2026-09-10",
     "taiex": 46940.49,
-    "margin_maint": 192.72,
+    "taiex_pct": -0.51,
+    "turnover_yi": 7507.4,
+    "margin_maint": 194.7,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 1463.9,
-    "margin_chg_20d": 2.27,
-    "sbl_chg_5d_pct": -1.26
+    "margin_chg_20d": 1.72,
+    "sbl_chg_5d_pct": -1.07
   },
   {
     "spot_today": -810.6,
@@ -161,10 +147,12 @@
     "pc_oi_ratio": 80.77,
     "date": "2026-09-11",
     "taiex": 46184.85,
-    "margin_maint": 189.62,
+    "taiex_pct": -1.61,
+    "turnover_yi": 7622.5,
+    "margin_maint": 191.57,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 100.3,
-    "margin_chg_20d": 1.58,
+    "margin_chg_20d": 1.03,
     "sbl_chg_5d_pct": -1.07
   },
   {
@@ -185,10 +173,12 @@
     "pc_oi_ratio": 88.04,
     "date": "2026-09-14",
     "taiex": 45862.52,
-    "margin_maint": 188.3,
+    "taiex_pct": -0.7,
+    "turnover_yi": 6653.2,
+    "margin_maint": 190.23,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1202.7,
-    "margin_chg_20d": 0.89,
+    "margin_chg_20d": 0.34,
     "sbl_chg_5d_pct": -0.94
   },
   {
@@ -209,10 +199,12 @@
     "pc_oi_ratio": 85.89,
     "date": "2026-09-15",
     "taiex": 45511.49,
-    "margin_maint": 186.86,
+    "taiex_pct": -0.77,
+    "turnover_yi": 6347.1,
+    "margin_maint": 188.77,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1909.9,
-    "margin_chg_20d": 0.6,
+    "margin_chg_20d": 0.06,
     "sbl_chg_5d_pct": 1.21
   },
   {
@@ -233,10 +225,12 @@
     "pc_oi_ratio": 91.01,
     "date": "2026-09-16",
     "taiex": 45848.9,
-    "margin_maint": 188.25,
+    "taiex_pct": 0.74,
+    "turnover_yi": 6759.7,
+    "margin_maint": 190.17,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -2213.3,
-    "margin_chg_20d": 1.28,
+    "margin_chg_20d": 0.73,
     "sbl_chg_5d_pct": 1.7
   },
   {
@@ -257,10 +251,12 @@
     "pc_oi_ratio": 76.5,
     "date": "2026-09-17",
     "taiex": 46288.0,
-    "margin_maint": 190.05,
+    "taiex_pct": 0.96,
+    "turnover_yi": 8666.2,
+    "margin_maint": 191.99,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1624.6,
-    "margin_chg_20d": 1.84,
+    "margin_chg_20d": 1.29,
     "sbl_chg_5d_pct": 2.46
   },
   {
@@ -281,10 +277,12 @@
     "pc_oi_ratio": 103.02,
     "date": "2026-09-18",
     "taiex": 47180.75,
-    "margin_maint": 193.72,
+    "taiex_pct": 1.93,
+    "turnover_yi": 11423.2,
+    "margin_maint": 195.69,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 137.5,
-    "margin_chg_20d": 2.64,
+    "margin_chg_20d": 2.09,
     "sbl_chg_5d_pct": 2.98
   },
   {
@@ -305,10 +303,12 @@
     "pc_oi_ratio": 96.2,
     "date": "2026-09-21",
     "taiex": 47718.84,
-    "margin_maint": 195.93,
+    "taiex_pct": 1.14,
+    "turnover_yi": 8668.2,
+    "margin_maint": 197.92,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 720.9,
-    "margin_chg_20d": 4.2,
+    "margin_chg_20d": 3.63,
     "sbl_chg_5d_pct": 2.68
   },
   {
@@ -329,10 +329,12 @@
     "pc_oi_ratio": 87.33,
     "date": "2026-09-22",
     "taiex": 47800.17,
-    "margin_maint": 196.26,
+    "taiex_pct": 0.17,
+    "turnover_yi": 10787.8,
+    "margin_maint": 198.26,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 1817.3,
-    "margin_chg_20d": 4.51,
+    "margin_chg_20d": 3.95,
     "sbl_chg_5d_pct": 1.38
   },
   {
@@ -353,10 +355,12 @@
     "pc_oi_ratio": 86.96,
     "date": "2026-09-23",
     "taiex": 48157.29,
-    "margin_maint": 197.73,
+    "taiex_pct": 0.75,
+    "turnover_yi": 8946.5,
+    "margin_maint": 199.74,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 2216.1,
-    "margin_chg_20d": 4.77,
+    "margin_chg_20d": 4.21,
     "sbl_chg_5d_pct": 0.73
   },
   {
@@ -377,10 +381,12 @@
     "pc_oi_ratio": 85.33,
     "date": "2026-09-24",
     "taiex": 48024.6,
-    "margin_maint": 197.19,
+    "taiex_pct": -0.28,
+    "turnover_yi": 7755.9,
+    "margin_maint": 199.19,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 1519.3,
-    "margin_chg_20d": 6.28,
+    "margin_chg_20d": 5.71,
     "sbl_chg_5d_pct": -1.08
   },
   {
@@ -401,10 +407,12 @@
     "pc_oi_ratio": 71.83,
     "date": "2026-09-29",
     "taiex": 47631.96,
-    "margin_maint": 195.58,
+    "taiex_pct": -0.82,
+    "turnover_yi": 8361.4,
+    "margin_maint": 197.56,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -52.2,
-    "margin_chg_20d": 6.9,
+    "margin_chg_20d": 6.32,
     "sbl_chg_5d_pct": -1.74
   },
   {
@@ -425,10 +433,12 @@
     "pc_oi_ratio": 88.6,
     "date": "2026-09-30",
     "taiex": 47940.13,
-    "margin_maint": 196.85,
+    "taiex_pct": 0.65,
+    "turnover_yi": 9214.9,
+    "margin_maint": 198.84,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 88.6,
-    "margin_chg_20d": 7.52,
+    "margin_chg_20d": 6.94,
     "sbl_chg_5d_pct": -2.53
   },
   {
@@ -449,10 +459,12 @@
     "pc_oi_ratio": 82.54,
     "date": "2026-10-01",
     "taiex": 48353.49,
-    "margin_maint": 198.55,
+    "taiex_pct": 0.86,
+    "turnover_yi": 8740.5,
+    "margin_maint": 200.55,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -82.9,
-    "margin_chg_20d": 8.83,
+    "margin_chg_20d": 8.24,
     "sbl_chg_5d_pct": -2.02
   },
   {
@@ -473,10 +485,12 @@
     "pc_oi_ratio": 85.24,
     "date": "2026-10-02",
     "taiex": 48475.74,
-    "margin_maint": 199.05,
+    "taiex_pct": 0.25,
+    "turnover_yi": 9382.2,
+    "margin_maint": 201.06,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -324.5,
-    "margin_chg_20d": 9.74,
+    "margin_chg_20d": 9.14,
     "sbl_chg_5d_pct": -1.85
   },
   {
@@ -497,10 +511,12 @@
     "pc_oi_ratio": 91.95,
     "date": "2026-10-05",
     "taiex": 49712.04,
-    "margin_maint": 204.13,
+    "taiex_pct": 2.55,
+    "turnover_yi": 12110.4,
+    "margin_maint": 206.19,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 799.4,
-    "margin_chg_20d": 9.44,
+    "margin_chg_20d": 8.84,
     "sbl_chg_5d_pct": 0.24
   },
   {
@@ -521,7 +537,9 @@
     "pc_oi_ratio": 95.47,
     "date": "2026-10-06",
     "taiex": 49822.55,
-    "margin_maint": 204.58,
+    "taiex_pct": 0.22,
+    "turnover_yi": 10262.0,
+    "margin_maint": 206.65,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 1210.2,
     "margin_chg_20d": 9.58,
@@ -545,7 +563,9 @@
     "pc_oi_ratio": 84.59,
     "date": "2026-10-07",
     "taiex": 49806.37,
-    "margin_maint": 204.51,
+    "taiex_pct": -0.03,
+    "turnover_yi": 9862.8,
+    "margin_maint": 206.58,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 655.0,
     "margin_chg_20d": 8.79,
@@ -569,7 +589,9 @@
     "pc_oi_ratio": 80.18,
     "date": "2026-10-08",
     "taiex": 49313.44,
-    "margin_maint": 202.49,
+    "taiex_pct": -0.99,
+    "turnover_yi": 9245.1,
+    "margin_maint": 204.54,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -351.4,
     "margin_chg_20d": 10.26,
@@ -593,7 +615,9 @@
     "pc_oi_ratio": 91.36,
     "date": "2026-10-12",
     "taiex": 49301.96,
-    "margin_maint": 202.44,
+    "taiex_pct": -0.02,
+    "turnover_yi": 8945.2,
+    "margin_maint": 204.49,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -885.9,
     "margin_chg_20d": 11.27,
@@ -617,7 +641,9 @@
     "pc_oi_ratio": 68.95,
     "date": "2026-10-13",
     "taiex": 48341.31,
-    "margin_maint": 198.5,
+    "taiex_pct": -1.95,
+    "turnover_yi": 12018.6,
+    "margin_maint": 200.51,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -2958.6,
     "margin_chg_20d": 8.97,
@@ -641,7 +667,9 @@
     "pc_oi_ratio": 83.8,
     "date": "2026-10-14",
     "taiex": 48625.83,
-    "margin_maint": 199.67,
+    "taiex_pct": 0.59,
+    "turnover_yi": 9781.4,
+    "margin_maint": 201.69,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -2789.5,
     "margin_chg_20d": 10.84,
@@ -665,7 +693,9 @@
     "pc_oi_ratio": 60.84,
     "date": "2026-10-15",
     "taiex": 46969.87,
-    "margin_maint": 192.87,
+    "taiex_pct": -3.41,
+    "turnover_yi": 14357.6,
+    "margin_maint": 194.82,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -5358.5,
     "margin_chg_20d": 10.71,
@@ -689,7 +719,9 @@
     "pc_oi_ratio": 72.43,
     "date": "2026-10-16",
     "taiex": 47111.26,
-    "margin_maint": 193.45,
+    "taiex_pct": 0.3,
+    "turnover_yi": 9938.1,
+    "margin_maint": 195.41,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -4981.1,
     "margin_chg_20d": 10.88,
@@ -713,7 +745,9 @@
     "pc_oi_ratio": 61.6,
     "date": "2026-10-19",
     "taiex": 46822.08,
-    "margin_maint": 192.26,
+    "taiex_pct": -0.61,
+    "turnover_yi": 8667.1,
+    "margin_maint": 194.21,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -5056.5,
     "margin_chg_20d": 9.29,
@@ -737,7 +771,9 @@
     "pc_oi_ratio": 66.17,
     "date": "2026-10-20",
     "taiex": 46292.93,
-    "margin_maint": 190.09,
+    "taiex_pct": -1.13,
+    "turnover_yi": 8029.5,
+    "margin_maint": 192.02,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -4257.6,
     "margin_chg_20d": 8.26,
@@ -761,7 +797,9 @@
     "pc_oi_ratio": 66.12,
     "date": "2026-10-21",
     "taiex": 46887.77,
-    "margin_maint": 192.53,
+    "taiex_pct": 1.28,
+    "turnover_yi": 8746.1,
+    "margin_maint": 194.49,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -4067.1,
     "margin_chg_20d": 8.47,
@@ -785,7 +823,9 @@
     "pc_oi_ratio": 66.18,
     "date": "2026-10-22",
     "taiex": 46041.43,
-    "margin_maint": 189.05,
+    "taiex_pct": -1.81,
+    "turnover_yi": 9334.4,
+    "margin_maint": 190.98,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -2055.3,
     "margin_chg_20d": 5.11,
@@ -809,7 +849,9 @@
     "pc_oi_ratio": 63.52,
     "date": "2026-10-27",
     "taiex": 46096.23,
-    "margin_maint": 189.28,
+    "taiex_pct": 0.12,
+    "turnover_yi": 10316.8,
+    "margin_maint": 191.21,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1548.6,
     "margin_chg_20d": 3.06,
@@ -833,7 +875,9 @@
     "pc_oi_ratio": 87.56,
     "date": "2026-10-28",
     "taiex": 47035.58,
-    "margin_maint": 193.14,
+    "taiex_pct": 2.04,
+    "turnover_yi": 7503.4,
+    "margin_maint": 195.11,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -719.8,
     "margin_chg_20d": 4.28,
@@ -857,7 +901,9 @@
     "pc_oi_ratio": 64.46,
     "date": "2026-10-29",
     "taiex": 46368.33,
-    "margin_maint": 190.4,
+    "taiex_pct": -1.42,
+    "turnover_yi": 8238.1,
+    "margin_maint": 192.34,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -729.7,
     "margin_chg_20d": 3.06,
@@ -881,7 +927,9 @@
     "pc_oi_ratio": 61.58,
     "date": "2026-10-30",
     "taiex": 45211.83,
-    "margin_maint": 185.65,
+    "taiex_pct": -2.49,
+    "turnover_yi": 9396.1,
+    "margin_maint": 187.54,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1768.6,
     "margin_chg_20d": 0.78,
@@ -905,11 +953,14 @@
     "pc_oi_ratio": 61.58,
     "date": "2026-11-02",
     "taiex": 44920.14,
-    "margin_maint": 184.45,
+    "taiex_pct": -0.65,
+    "turnover_yi": 7996.9,
+    "margin_maint": 186.33,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1444.7,
     "margin_chg_20d": 0.07,
-    "sbl_chg_5d_pct": 1.53
+    "sbl_chg_5d_pct": 1.53,
+    "taiex_chg": -291.69
   },
   {
     "spot_today": -888.5,
@@ -929,11 +980,14 @@
     "pc_oi_ratio": 47.77,
     "date": "2026-11-03",
     "taiex": 43307.54,
-    "margin_maint": 177.83,
+    "taiex_pct": -3.59,
+    "turnover_yi": 10020.4,
+    "margin_maint": 179.64,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -2488.9,
     "margin_chg_20d": -4.78,
-    "sbl_chg_5d_pct": 2.16
+    "sbl_chg_5d_pct": 2.16,
+    "taiex_chg": -1612.6
   },
   {
     "spot_today": -1226.4,
@@ -953,11 +1007,14 @@
     "pc_oi_ratio": 51.46,
     "date": "2026-11-04",
     "taiex": 42948.91,
-    "margin_maint": 176.36,
+    "taiex_pct": -0.83,
+    "turnover_yi": 11769.3,
+    "margin_maint": 178.15,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -4018.1,
     "margin_chg_20d": -6.01,
-    "sbl_chg_5d_pct": 5.28
+    "sbl_chg_5d_pct": 5.28,
+    "taiex_chg": -358.63
   },
   {
     "spot_today": -798.7,
@@ -977,11 +1034,14 @@
     "pc_oi_ratio": 44.09,
     "date": "2026-11-05",
     "taiex": 41574.72,
-    "margin_maint": 170.72,
+    "taiex_pct": -3.2,
+    "turnover_yi": 9871.0,
+    "margin_maint": 172.45,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -4199.1,
     "margin_chg_20d": -8.99,
-    "sbl_chg_5d_pct": 7.04
+    "sbl_chg_5d_pct": 7.04,
+    "taiex_chg": -1374.19
   },
   {
     "spot_today": -645.0,
@@ -1001,11 +1061,14 @@
     "pc_oi_ratio": 50.96,
     "date": "2026-11-06",
     "taiex": 39701.64,
-    "margin_maint": 163.03,
+    "taiex_pct": -4.51,
+    "turnover_yi": 13210.7,
+    "margin_maint": 164.68,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -3955.6,
     "margin_chg_20d": -16.25,
-    "sbl_chg_5d_pct": 8.51
+    "sbl_chg_5d_pct": 8.51,
+    "taiex_chg": -1873.08
   },
   {
     "spot_today": -587.4,
@@ -1025,11 +1088,14 @@
     "pc_oi_ratio": 51.19,
     "date": "2026-11-09",
     "taiex": 41661.7,
-    "margin_maint": 171.08,
+    "taiex_pct": 4.94,
+    "turnover_yi": 8770.3,
+    "margin_maint": 172.81,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -4146.0,
     "margin_chg_20d": -15.64,
-    "sbl_chg_5d_pct": 8.41
+    "sbl_chg_5d_pct": 8.41,
+    "taiex_chg": 1960.06
   },
   {
     "spot_today": 57.7,
@@ -1049,11 +1115,14 @@
     "pc_oi_ratio": 66.54,
     "date": "2026-11-10",
     "taiex": 42711.92,
-    "margin_maint": 175.39,
+    "taiex_pct": 2.52,
+    "turnover_yi": 10340.1,
+    "margin_maint": 177.17,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -3199.8,
     "margin_chg_20d": -16.97,
-    "sbl_chg_5d_pct": 6.82
+    "sbl_chg_5d_pct": 6.82,
+    "taiex_chg": 1050.22
   },
   {
     "spot_today": 178.2,
@@ -1073,11 +1142,14 @@
     "pc_oi_ratio": 95.88,
     "date": "2026-11-11",
     "taiex": 44257.15,
-    "margin_maint": 181.74,
+    "taiex_pct": 3.62,
+    "turnover_yi": 8763.0,
+    "margin_maint": 183.58,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1795.2,
     "margin_chg_20d": -17.17,
-    "sbl_chg_5d_pct": 4.89
+    "sbl_chg_5d_pct": 4.89,
+    "taiex_chg": 1545.23
   },
   {
     "spot_today": 118.8,
@@ -1097,11 +1169,14 @@
     "pc_oi_ratio": 66.69,
     "date": "2026-11-12",
     "taiex": 43091.87,
-    "margin_maint": 176.95,
+    "taiex_pct": -2.63,
+    "turnover_yi": 10568.4,
+    "margin_maint": 178.75,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -877.7,
     "margin_chg_20d": -17.29,
-    "sbl_chg_5d_pct": 3.17
+    "sbl_chg_5d_pct": 3.17,
+    "taiex_chg": -1165.28
   },
   {
     "spot_today": 383.8,
@@ -1121,11 +1196,14 @@
     "pc_oi_ratio": 71.92,
     "date": "2026-11-13",
     "taiex": 43675.12,
-    "margin_maint": 179.35,
+    "taiex_pct": 1.35,
+    "turnover_yi": 9515.8,
+    "margin_maint": 181.17,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 151.1,
     "margin_chg_20d": -17.64,
-    "sbl_chg_5d_pct": 0.99
+    "sbl_chg_5d_pct": 0.99,
+    "taiex_chg": 583.25
   },
   {
     "spot_today": -884.9,
@@ -1145,11 +1223,14 @@
     "pc_oi_ratio": 53.79,
     "date": "2026-11-16",
     "taiex": 41040.08,
-    "margin_maint": 168.53,
+    "taiex_pct": -6.03,
+    "turnover_yi": 9031.2,
+    "margin_maint": 170.24,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -146.4,
     "margin_chg_20d": -18.86,
-    "sbl_chg_5d_pct": 0.26
+    "sbl_chg_5d_pct": 0.26,
+    "taiex_chg": -2635.04
   },
   {
     "spot_today": -419.1,
@@ -1169,11 +1250,14 @@
     "pc_oi_ratio": 54.08,
     "date": "2026-11-17",
     "taiex": 40092.11,
-    "margin_maint": 164.64,
+    "taiex_pct": -2.31,
+    "turnover_yi": 10128.7,
+    "margin_maint": 166.31,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -623.2,
     "margin_chg_20d": -21.2,
-    "sbl_chg_5d_pct": -0.26
+    "sbl_chg_5d_pct": -0.26,
+    "taiex_chg": -947.97
   },
   {
     "spot_today": -599.5,
@@ -1193,11 +1277,14 @@
     "pc_oi_ratio": 58.25,
     "date": "2026-11-18",
     "taiex": 40194.91,
-    "margin_maint": 165.06,
+    "taiex_pct": 0.26,
+    "turnover_yi": 10751.7,
+    "margin_maint": 166.74,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1400.9,
     "margin_chg_20d": -20.7,
-    "sbl_chg_5d_pct": -0.02
+    "sbl_chg_5d_pct": -0.02,
+    "taiex_chg": 102.8
   },
   {
     "spot_today": -199.2,
@@ -1217,11 +1304,14 @@
     "pc_oi_ratio": 41.0,
     "date": "2026-11-19",
     "taiex": 38426.89,
-    "margin_maint": 157.8,
+    "taiex_pct": -4.4,
+    "turnover_yi": 9429.9,
+    "margin_maint": 159.41,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1718.9,
     "margin_chg_20d": -24.09,
-    "sbl_chg_5d_pct": 0.26
+    "sbl_chg_5d_pct": 0.26,
+    "taiex_chg": -1768.02
   },
   {
     "spot_today": -168.6,
@@ -1241,11 +1331,14 @@
     "pc_oi_ratio": 40.38,
     "date": "2026-11-20",
     "taiex": 36033.29,
-    "margin_maint": 147.97,
+    "taiex_pct": -6.23,
+    "turnover_yi": 9353.1,
+    "margin_maint": 149.48,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -2271.3,
     "margin_chg_20d": -32.46,
-    "sbl_chg_5d_pct": 0.47
+    "sbl_chg_5d_pct": 0.47,
+    "taiex_chg": -2393.6
   },
   {
     "spot_today": -331.0,
@@ -1265,11 +1358,14 @@
     "pc_oi_ratio": 30.9,
     "date": "2026-11-23",
     "taiex": 36811.89,
-    "margin_maint": 151.17,
+    "taiex_pct": 2.16,
+    "turnover_yi": 11137.4,
+    "margin_maint": 152.71,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1717.4,
     "margin_chg_20d": -31.56,
-    "sbl_chg_5d_pct": 0.14
+    "sbl_chg_5d_pct": 0.14,
+    "taiex_chg": 778.6
   },
   {
     "spot_today": -406.3,
@@ -1289,11 +1385,14 @@
     "pc_oi_ratio": 45.96,
     "date": "2026-11-24",
     "taiex": 40122.35,
-    "margin_maint": 164.76,
+    "taiex_pct": 8.99,
+    "turnover_yi": 4325.6,
+    "margin_maint": 166.44,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1704.6,
     "margin_chg_20d": -27.25,
-    "sbl_chg_5d_pct": 0.64
+    "sbl_chg_5d_pct": 0.64,
+    "taiex_chg": 3310.46
   },
   {
     "spot_today": -686.2,
@@ -1313,11 +1412,14 @@
     "pc_oi_ratio": 55.46,
     "date": "2026-11-25",
     "taiex": 38195.43,
-    "margin_maint": 156.85,
+    "taiex_pct": -4.8,
+    "turnover_yi": 12297.6,
+    "margin_maint": 158.45,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1791.3,
     "margin_chg_20d": -31.34,
-    "sbl_chg_5d_pct": 0.26
+    "sbl_chg_5d_pct": 0.26,
+    "taiex_chg": -1926.92
   },
   {
     "spot_today": -279.7,
@@ -1337,11 +1439,14 @@
     "pc_oi_ratio": 52.53,
     "date": "2026-11-26",
     "taiex": 39151.81,
-    "margin_maint": 160.78,
+    "taiex_pct": 2.5,
+    "turnover_yi": 8453.4,
+    "margin_maint": 162.42,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1871.8,
     "margin_chg_20d": -31.46,
-    "sbl_chg_5d_pct": -0.2
+    "sbl_chg_5d_pct": -0.2,
+    "taiex_chg": 956.38
   },
   {
     "spot_today": -211.1,
@@ -1361,11 +1466,14 @@
     "pc_oi_ratio": 53.28,
     "date": "2026-11-27",
     "taiex": 39308.08,
-    "margin_maint": 161.42,
+    "taiex_pct": 0.4,
+    "turnover_yi": 6946.6,
+    "margin_maint": 163.07,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1914.3,
     "margin_chg_20d": -31.0,
-    "sbl_chg_5d_pct": -0.76
+    "sbl_chg_5d_pct": -0.76,
+    "taiex_chg": 156.27
   },
   {
     "spot_today": 466.9,
@@ -1385,11 +1493,14 @@
     "pc_oi_ratio": 60.44,
     "date": "2026-11-30",
     "taiex": 41119.55,
-    "margin_maint": 168.86,
+    "taiex_pct": 4.61,
+    "turnover_yi": 10444.3,
+    "margin_maint": 170.58,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -1116.4,
     "margin_chg_20d": -30.77,
-    "sbl_chg_5d_pct": -1.16
+    "sbl_chg_5d_pct": -1.16,
+    "taiex_chg": 1811.47
   },
   {
     "spot_today": 263.4,
@@ -1409,11 +1520,14 @@
     "pc_oi_ratio": 72.42,
     "date": "2026-12-01",
     "taiex": 41540.04,
-    "margin_maint": 170.59,
+    "taiex_pct": 1.02,
+    "turnover_yi": 10428.3,
+    "margin_maint": 172.32,
     "maint_source": "指數動態推估",
     "inst_spot_5d": -446.7,
     "margin_chg_20d": -27.63,
-    "sbl_chg_5d_pct": -1.95
+    "sbl_chg_5d_pct": -1.95,
+    "taiex_chg": 420.49
   },
   {
     "spot_today": 46.5,
@@ -1433,11 +1547,14 @@
     "pc_oi_ratio": 67.07,
     "date": "2026-12-02",
     "taiex": 41252.01,
-    "margin_maint": 169.41,
+    "taiex_pct": -0.69,
+    "turnover_yi": 10224.5,
+    "margin_maint": 171.13,
     "maint_source": "指數動態推估",
     "inst_spot_5d": 286.0,
     "margin_chg_20d": -27.27,
-    "sbl_chg_5d_pct": -2.4
+    "sbl_chg_5d_pct": -2.4,
+    "taiex_chg": -288.03
   },
   {
     "spot_today": 436.1,
@@ -1457,11 +1574,14 @@
     "pc_oi_ratio": 71.83,
     "date": "2026-12-03",
     "taiex": 42043.09,
-    "margin_maint": 175.55,
-    "maint_source": "上市個股加權精算",
+    "taiex_pct": 1.92,
+    "turnover_yi": 7834.1,
+    "margin_maint": 174.41,
+    "maint_source": "指數動態推估",
     "inst_spot_5d": 1001.8,
     "margin_chg_20d": -24.03,
-    "sbl_chg_5d_pct": -2.77
+    "sbl_chg_5d_pct": -2.77,
+    "taiex_chg": 791.08
   },
   {
     "spot_today": -338.1,
@@ -1481,11 +1601,14 @@
     "pc_oi_ratio": 66.17,
     "date": "2026-12-04",
     "taiex": 40963.46,
+    "taiex_pct": -2.57,
+    "turnover_yi": 8833.7,
     "margin_maint": 169.67,
     "maint_source": "上市個股加權精算",
     "inst_spot_5d": 874.8,
     "margin_chg_20d": -18.18,
-    "sbl_chg_5d_pct": -2.55
+    "sbl_chg_5d_pct": -2.55,
+    "taiex_chg": -1079.63
   },
   {
     "spot_today": -174.3,
@@ -1505,11 +1628,14 @@
     "pc_oi_ratio": 54.86,
     "date": "2026-12-07",
     "taiex": 38886.28,
+    "taiex_pct": -5.07,
+    "turnover_yi": 6914.1,
     "margin_maint": 159.44,
     "maint_source": "上市個股加權精算",
     "inst_spot_5d": 233.6,
     "margin_chg_20d": -20.79,
-    "sbl_chg_5d_pct": -2.33
+    "sbl_chg_5d_pct": -2.33,
+    "taiex_chg": -2077.18
   },
   {
     "spot_today": -300.3,
@@ -1529,11 +1655,14 @@
     "pc_oi_ratio": 50.57,
     "date": "2026-12-08",
     "taiex": 38976.81,
+    "taiex_pct": 0.23,
+    "turnover_yi": 6299.4,
     "margin_maint": 160.64,
     "maint_source": "上市個股加權精算",
     "inst_spot_5d": -330.1,
     "margin_chg_20d": -20.05,
-    "sbl_chg_5d_pct": -2.57
+    "sbl_chg_5d_pct": -2.57,
+    "taiex_chg": 90.53
   },
   {
     "spot_today": -335.8,
@@ -1553,11 +1682,14 @@
     "pc_oi_ratio": 53.24,
     "date": "2026-12-09",
     "taiex": 38633.29,
+    "taiex_pct": -0.88,
+    "turnover_yi": 5667.3,
     "margin_maint": 158.66,
     "maint_source": "上市個股加權精算",
     "inst_spot_5d": -712.4,
     "margin_chg_20d": -20.69,
-    "sbl_chg_5d_pct": -2.28
+    "sbl_chg_5d_pct": -2.28,
+    "taiex_chg": -343.52
   },
   {
     "spot_today": -64.6,
@@ -1577,10 +1709,19 @@
     "pc_oi_ratio": 54.83,
     "date": "2026-12-10",
     "taiex": 38880.12,
+    "taiex_pct": 0.64,
+    "turnover_yi": 6063.7,
     "margin_maint": 161.28,
     "maint_source": "上市個股加權精算",
     "inst_spot_5d": -1213.1,
     "margin_chg_20d": -18.76,
-    "sbl_chg_5d_pct": -1.98
+    "sbl_chg_5d_pct": -1.98,
+    "taiex_chg": 246.83,
+    "tpex": {
+      "date": "2026-12-10",
+      "tpex_close": 310.27,
+      "tpex_pct": 2.69
+    },
+    "is_weight_led_div": false
   }
 ]
