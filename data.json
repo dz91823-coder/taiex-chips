@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-20 06:30",
+  "updated_at": "2026-12-21 06:30",
   "trade_date": "2026-12-18",
   "sample_days": 60,
   "chart_span": "2026-09-21 ~ 2026-12-18（共 60 交易日）",
@@ -69,18 +69,29 @@
           "ts": 1797623994
         },
         "twd": {
-          "price": 33.07,
-          "diff": -0.03,
-          "pct": -0.08,
-          "time_tw": "12/19 09:13",
-          "date_tw": "2026-12-19",
-          "ts": 1797642827
+          "price": 33.08,
+          "diff": -0.02,
+          "pct": -0.05,
+          "time_tw": "12/21 06:22",
+          "date_tw": "2026-12-21",
+          "ts": 1797805320
         }
       },
       "shocks": []
     },
     "calendar": {
-      "upcoming_tw": [],
+      "upcoming_tw": [
+        {
+          "name": "美國 Core PCE Price Index m/m",
+          "time_tw": "12/23 21:30",
+          "hours_diff": 63.0
+        },
+        {
+          "name": "美國 Final GDP q/q",
+          "time_tw": "12/23 21:30",
+          "hours_diff": 63.0
+        }
+      ],
       "just_released_tw": [],
       "next_weekly_settle": "12/23",
       "bdays_weekly": 3,
