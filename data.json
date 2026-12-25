@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-25 06:30",
+  "updated_at": "2026-12-25 22:30",
   "trade_date": "2026-12-24",
   "sample_days": 60,
   "chart_span": "2026-09-29 ~ 2026-12-24（共 60 交易日）",
@@ -33,14 +33,14 @@
     "is_weight_led_div": false,
     "div_streak": 0,
     "intl": {
-      "session_mode": "morning_settled",
-      "session_label": "美股已收盤校準（12/25 03:15 台灣時間定價）",
+      "session_mode": "evening_pending",
+      "session_label": "台股盤後定錨（美股參考前夜 12/25 03:15 收盤，今晚正規盤尚未收盤）",
       "us_time_tw": "12/25 03:15",
       "quotes": {
         "sox": {
           "price": 9743.25,
-          "diff": -88.02,
-          "pct": -0.9,
+          "diff": 0.0,
+          "pct": 0.0,
           "time_tw": "12/25 03:15",
           "date_tw": "2026-12-25",
           "ts": 1798139759
@@ -71,11 +71,11 @@
         },
         "twd": {
           "price": 32.99,
-          "diff": -0.09,
-          "pct": -0.27,
-          "time_tw": "12/25 06:19",
+          "diff": -0.06,
+          "pct": -0.2,
+          "time_tw": "12/25 19:49",
           "date_tw": "2026-12-25",
-          "ts": 1798150740
+          "ts": 1798199389
         }
       },
       "shocks": []
