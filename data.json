@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29 23:54",
+  "updated_at": "2026-12-30 06:31",
   "trade_date": "2026-12-29",
   "sample_days": 60,
   "chart_span": "2026-10-01 ~ 2026-12-29（共 60 交易日）",
@@ -32,49 +32,49 @@
     "is_weight_led_div": false,
     "div_streak": 0,
     "intl": {
-      "session_mode": "evening_pending",
-      "session_label": "台股盤後定錨（美股參考前夜 12/29 23:55 收盤，今晚正規盤尚未收盤）",
-      "us_time_tw": "12/29 23:55",
+      "session_mode": "morning_settled",
+      "session_label": "美股已收盤校準（12/30 06:15 台灣時間定價）",
+      "us_time_tw": "12/30 06:15",
       "quotes": {
         "sox": {
-          "price": 9709.57,
-          "diff": -0.0,
-          "pct": -0.0,
-          "time_tw": "12/29 23:55",
-          "date_tw": "2026-12-29",
-          "ts": 1798559704
+          "price": 9634.8,
+          "diff": 0.0,
+          "pct": 0.0,
+          "time_tw": "12/30 06:15",
+          "date_tw": "2026-12-30",
+          "ts": 1798582559
         },
         "tsm": {
-          "price": 345.37,
-          "diff": -2.66,
-          "pct": -0.76,
-          "time_tw": "12/29 23:55",
-          "date_tw": "2026-12-29",
-          "ts": 1798559707
+          "price": 342.59,
+          "diff": -5.44,
+          "pct": -1.56,
+          "time_tw": "12/30 05:00",
+          "date_tw": "2026-12-30",
+          "ts": 1798578002
         },
         "vix": {
-          "price": 15.53,
-          "diff": 0.1,
-          "pct": 0.65,
-          "time_tw": "12/29 23:40",
-          "date_tw": "2026-12-29",
-          "ts": 1798558801
+          "price": 15.55,
+          "diff": 0.12,
+          "pct": 0.78,
+          "time_tw": "12/30 05:15",
+          "date_tw": "2026-12-30",
+          "ts": 1798578901
         },
         "tnx": {
           "price": 5.06,
           "diff": 0.03,
           "pct": 0.56,
-          "time_tw": "12/29 23:40",
-          "date_tw": "2026-12-29",
-          "ts": 1798558803
+          "time_tw": "12/30 03:59",
+          "date_tw": "2026-12-30",
+          "ts": 1798574393
         },
         "twd": {
-          "price": 32.99,
-          "diff": 0.0,
-          "pct": 0.01,
-          "time_tw": "12/29 23:55",
-          "date_tw": "2026-12-29",
-          "ts": 1798559708
+          "price": 33.0,
+          "diff": 0.01,
+          "pct": 0.03,
+          "time_tw": "12/30 06:31",
+          "date_tw": "2026-12-30",
+          "ts": 1798583482
         }
       },
       "shocks": []
@@ -84,12 +84,12 @@
         {
           "name": "美國非農就業報告 (NFP)",
           "time_tw": "01/01 21:30",
-          "hours_diff": 69.6
+          "hours_diff": 63.0
         },
         {
           "name": "美國 ISM 製造業 PMI",
           "time_tw": "01/01 23:00",
-          "hours_diff": 71.1
+          "hours_diff": 64.5
         }
       ],
       "just_released_tw": [],
