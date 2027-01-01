@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 21:30",
+  "updated_at": "2027-01-01 23:23",
   "trade_date": "2026-12-31",
   "sample_days": 60,
   "chart_span": "2026-10-05 ~ 2026-12-31（共 60 交易日）",
@@ -83,18 +83,17 @@
       ]
     },
     "calendar": {
-      "upcoming_tw": [
-        {
-          "name": "美國 ISM 製造業 PMI",
-          "time_tw": "01/01 23:00",
-          "hours_diff": 1.5
-        }
-      ],
+      "upcoming_tw": [],
       "just_released_tw": [
         {
           "name": "美國非農就業報告 (NFP)",
           "time_tw": "01/01 21:30",
-          "hours_diff": -0.0
+          "hours_diff": -1.9
+        },
+        {
+          "name": "美國 ISM 製造業 PMI",
+          "time_tw": "01/01 23:00",
+          "hours_diff": -0.4
         }
       ],
       "next_weekly_settle": "01/06",
