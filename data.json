@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 06:30",
+  "updated_at": "2027-01-01 21:30",
   "trade_date": "2026-12-31",
   "sample_days": 60,
   "chart_span": "2026-10-05 ~ 2026-12-31（共 60 交易日）",
@@ -33,8 +33,8 @@
     "is_weight_led_div": false,
     "div_streak": 0,
     "intl": {
-      "session_mode": "morning_settled",
-      "session_label": "美股已收盤校準（01/01 06:15 台灣時間定價）",
+      "session_mode": "evening_pending",
+      "session_label": "台股盤後定錨（美股參考前夜 01/01 06:15 收盤，今晚正規盤尚未收盤）",
       "us_time_tw": "01/01 06:15",
       "quotes": {
         "sox": {
@@ -70,12 +70,12 @@
           "ts": 1798747194
         },
         "twd": {
-          "price": 33.12,
-          "diff": 0.12,
-          "pct": 0.36,
-          "time_tw": "01/01 06:30",
+          "price": 33.11,
+          "diff": 0.05,
+          "pct": 0.14,
+          "time_tw": "01/01 07:18",
           "date_tw": "2027-01-01",
-          "ts": 1798756201
+          "ts": 1798759136
         }
       },
       "shocks": [
@@ -85,17 +85,18 @@
     "calendar": {
       "upcoming_tw": [
         {
-          "name": "美國非農就業報告 (NFP)",
-          "time_tw": "01/01 21:30",
-          "hours_diff": 15.0
-        },
-        {
           "name": "美國 ISM 製造業 PMI",
           "time_tw": "01/01 23:00",
-          "hours_diff": 16.5
+          "hours_diff": 1.5
         }
       ],
-      "just_released_tw": [],
+      "just_released_tw": [
+        {
+          "name": "美國非農就業報告 (NFP)",
+          "time_tw": "01/01 21:30",
+          "hours_diff": -0.0
+        }
+      ],
       "next_weekly_settle": "01/06",
       "bdays_weekly": 4,
       "next_monthly_settle": "01/20",
